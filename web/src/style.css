@@ -1,0 +1,67 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--calcite-font-family, "Avenir Next", Avenir, "Helvetica Neue", sans-serif);
+  color: var(--calcite-color-text-1);
+}
+
+arcgis-map { height: 100%; width: 100%; }
+
+.nav-end { display: flex; align-items: center; gap: 8px; padding-inline-end: 8px; }
+.pad { padding: 12px 16px; }
+.pad-sm { padding: 8px 12px; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.stat {
+  border: 1px solid var(--calcite-color-border-3);
+  border-radius: 4px;
+  background: var(--calcite-color-foreground-1);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+}
+.stat:hover { border-color: var(--calcite-color-brand); }
+.stat .label { display: flex; align-items: center; gap: 6px; font-size: var(--calcite-font-size--1); color: var(--calcite-color-text-2); }
+.stat .value { font-size: 1.75rem; font-weight: var(--calcite-font-weight-semibold, 600); line-height: 1.2; }
+.stat .pct { font-size: var(--calcite-font-size--2); color: var(--calcite-color-text-3); }
+.swatch { width: 10px; height: 10px; flex-shrink: 0; display: inline-block; }
+.swatch.cocok { background: #35ac46; border-radius: 50%; }
+.swatch.baru { background: #f89927; transform: rotate(45deg) scale(0.85); }
+.swatch.hilang { border: 2px solid #d83020; border-radius: 50%; width: 6px; height: 6px; }
+.swatch.atribut_beda { background: #007ac2; border-radius: 2px; }
+
+.bar { height: 6px; border-radius: 3px; background: var(--calcite-color-border-3); overflow: hidden; margin-top: 6px; display: flex; }
+.bar span { display: block; height: 100%; }
+
+.meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: var(--calcite-font-size--1); }
+.meta dt { color: var(--calcite-color-text-3); }
+.meta dd { margin: 0; }
+
+.layer-switches { display: flex; flex-direction: column; gap: 12px; }
+.layer-switches calcite-label { --calcite-label-margin-bottom: 0; }
+
+.prose { font-size: var(--calcite-font-size--1); line-height: 1.55; }
+.prose h3 { font-size: var(--calcite-font-size-0); margin: 16px 0 6px; }
+.prose ul { padding-inline-start: 18px; margin: 6px 0; }
+.prose code { font-size: 0.92em; background: var(--calcite-color-foreground-2); padding: 1px 4px; border-radius: 3px; }
+.small { font-size: var(--calcite-font-size--2); color: var(--calcite-color-text-3); }
+
+.detail-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: var(--calcite-font-size--1); margin: 12px 0; }
+.detail-grid dt { color: var(--calcite-color-text-3); }
+.detail-grid dd { margin: 0; word-break: break-word; }
+.detail-actions { display: flex; gap: 8px; width: 100%; }
+.detail-actions calcite-button { flex: 1; }
+.detail-empty { color: var(--calcite-color-text-3); font-size: var(--calcite-font-size--1); }
+
+calcite-loader { margin-top: 48px; }

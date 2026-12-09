@@ -1,0 +1,38 @@
+name: Uji backend Laravel
+
+on:
+  push:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: rekon_test
+          POSTGRES_USER: rekon
+          POSTGRES_PASSWORD: rekon
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U rekon" --health-interval 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_pgsql
+      - run: composer install --no-interaction --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USERNAME: rekon
+          DB_PASSWORD: rekon

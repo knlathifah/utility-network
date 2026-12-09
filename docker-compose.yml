@@ -1,0 +1,38 @@
+# Jalankan backend lokal: docker compose up --build
+# API: http://localhost:8000/api/summary
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: rekon
+      POSTGRES_USER: rekon
+      POSTGRES_PASSWORD: rekon
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rekon -d rekon"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      APP_KEY: base64:Nt5siUdkj6rnFFHVBmp83eD5YV2x+0CGwMhcUMz/9iE=
+      APP_ENV: local
+      APP_DEBUG: "true"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_DATABASE: rekon
+      DB_USERNAME: rekon
+      DB_PASSWORD: rekon
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      REKON_REVIEW_TOKEN: ${REKON_REVIEW_TOKEN:-ganti-token-ini}
+    volumes: ["./data:/data:ro"]
+    ports: ["8000:8000"]
+
+volumes:
+  pgdata:
