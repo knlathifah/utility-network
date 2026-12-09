@@ -35,9 +35,9 @@ area({AREA_ID})->.a;
   way["power"~"^(line|minor_line|cable|substation)$"](area.a);
 );
 out tags geom;
-rel({REL_ID});
-out tags geom;
 """
+
+QUERY_BOUNDARY = f"[out:json][timeout:300];rel({REL_ID});out tags geom;"
 
 
 def query_bbox() -> str:
@@ -80,6 +80,10 @@ def fetch(raw_path: Path) -> dict:
     if not n_power:
         print("Area admin tidak ditemukan / kosong, memakai bbox cadangan.")
         data = overpass(query_bbox())
+    try:  # batas wilayah diambil terpisah; gagal di sini tidak menghentikan pipeline
+        data["elements"] += overpass(QUERY_BOUNDARY).get("elements", [])
+    except RuntimeError as exc:
+        print(f"::warning::Batas wilayah gagal diambil: {exc}")
     raw_path.parent.mkdir(parents=True, exist_ok=True)
     raw_path.write_text(json.dumps(data))
     return data
