@@ -37,7 +37,7 @@ area({AREA_ID})->.a;
 out tags geom;
 """
 
-QUERY_BOUNDARY = f"[out:json][timeout:300];rel({REL_ID});out tags geom;"
+QUERY_BOUNDARY = f"[out:json][timeout:300];rel({REL_ID});out geom;"
 
 
 def query_bbox() -> str:
