@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Rekon Aset GeoAI · Kota Yogyakarta</title>
-  <meta name="description" content="Rekonsiliasi aset jaringan listrik Kota Yogyakarta: data OpenStreetMap dibandingkan dengan deteksi AI (simulasi) memakai ArcGIS Maps SDK for JavaScript dan Calcite Design System." />
+  <title>Rekon Aset GeoAI · D.I. Yogyakarta</title>
+  <meta name="description" content="Rekonsiliasi aset jaringan transmisi listrik D.I. Yogyakarta: data OpenStreetMap dibandingkan dengan deteksi AI (simulasi) memakai ArcGIS Maps SDK for JavaScript dan Calcite Design System." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23007ac2'/%3E%3C/svg%3E" />
 </head>
 <body>
   <calcite-shell id="shell">
     <calcite-navigation slot="header">
-      <calcite-navigation-logo slot="logo" icon="utility-network" heading="Rekon Aset GeoAI" description="Kota Yogyakarta · jaringan listrik OpenStreetMap vs deteksi AI"></calcite-navigation-logo>
+      <calcite-navigation-logo slot="logo" icon="utility-network" heading="Rekon Aset GeoAI" description="D.I. Yogyakarta · jaringan transmisi OpenStreetMap vs deteksi AI"></calcite-navigation-logo>
       <div slot="content-end" class="nav-end">
         <calcite-chip id="sim-chip" kind="neutral" appearance="outline-fill" icon="exclamation-mark-triangle" scale="s">Deteksi AI: simulasi</calcite-chip>
         <calcite-action id="about-btn" text="Tentang data" icon="information" text-enabled></calcite-action>
@@ -59,11 +59,11 @@
         <div class="pad prose" id="metode">
           <calcite-notice open kind="warning" icon="exclamation-mark-triangle">
             <div slot="title">Deteksi AI adalah simulasi</div>
-            <div slot="message">Belum ada foto survei publik untuk Kota Yogyakarta. Titik "deteksi" dibuat dari data OSM dengan aturan dan seed acak yang tetap, untuk memperagakan alur kerja. Status di peta <b>bukan</b> kondisi lapangan sebenarnya.</div>
+            <div slot="message">Belum ada citra atau foto survei berlabel yang publik untuk wilayah ini. Titik "deteksi" dibuat dari data OSM dengan aturan dan seed acak yang tetap, untuk memperagakan alur kerja. Status di peta <b>bukan</b> kondisi lapangan sebenarnya.</div>
           </calcite-notice>
           <h3>Sumber data</h3>
-          <p><b>Aset GIS & jaringan:</b> tiang (<code>power=pole</code>), menara (<code>power=tower</code>), trafo (<code>power=transformer</code>), gardu, dan jalur listrik dari <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> untuk wilayah administratif Kota Yogyakarta, diambil lewat Overpass API dan diperbarui otomatis setiap minggu.</p>
-          <p><b>Deteksi lapangan:</b> simulasi. Sekitar 95% aset OSM "terdeteksi" dengan pergeseran posisi acak ±1–2 m, sebagian kecil sengaja tidak terdeteksi, sebagian kecil material dibaca berbeda, dan tiang baru disisipkan di sepanjang jalur listrik yang jauh dari tiang yang ada.</p>
+          <p><b>Aset GIS & jaringan:</b> menara transmisi (<code>power=tower</code>), tiang (<code>power=pole</code>), trafo, gardu, dan jalur SUTT/SUTET dari <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> untuk wilayah administratif D.I. Yogyakarta, diambil lewat Overpass API dan diperbarui otomatis setiap minggu.</p><p>Di OSM, jaringan distribusi PLN (tiang dan trafo) di DIY hampir belum dipetakan, jadi demo ini berfokus pada jaringan <b>transmisi</b>. Kontribusi pemetaan di OSM akan langsung memperkaya data ini.</p>
+          <p><b>Deteksi lapangan:</b> simulasi. Sekitar 95% aset OSM "terdeteksi" dengan pergeseran posisi acak ±1–2 m, sebagian kecil sengaja tidak terdeteksi, sebagian kecil material dibaca berbeda, dan menara baru disisipkan di sepanjang jalur SUTT/SUTET pada titik yang jauh (≥ 150 m) dari menara yang ada.</p>
           <h3>Aturan rekonsiliasi</h3>
           <ul>
             <li><b>Cocok</b>: deteksi dan aset GIS sejenis berjarak ≤ <span class="radius">5</span> m.</li>
@@ -85,7 +85,7 @@
       </calcite-panel>
     </calcite-shell-panel>
 
-    <arcgis-map id="map" basemap="osm" center="110.3695, -7.7975" zoom="14">
+    <arcgis-map id="map" basemap="osm" center="110.42, -7.87" zoom="10">
       <arcgis-zoom slot="top-right"></arcgis-zoom>
       <arcgis-home slot="top-right"></arcgis-home>
       <arcgis-expand slot="top-right" expand-tooltip="Legenda" expand-icon="legend">
@@ -106,7 +106,7 @@
     </calcite-shell-panel>
 
     <calcite-dialog id="about-dialog" heading="Tentang proyek ini" modal width-scale="m">
-      <p>Prototipe <b>rekonsiliasi aset jaringan listrik</b> dengan GeoAI: hasil deteksi tiang dan trafo dari foto survei dibandingkan dengan data GIS jaringan untuk menemukan aset yang belum terdata, hilang, atau atributnya salah.</p>
+      <p>Prototipe <b>rekonsiliasi aset jaringan listrik</b> dengan GeoAI: hasil deteksi menara, tiang, dan trafo dari citra atau foto survei dibandingkan dengan data GIS jaringan untuk menemukan aset yang belum terdata, hilang, atau atributnya salah.</p>
       <p>Di demo publik ini data GIS berasal dari OpenStreetMap, dan <b>deteksi AI masih simulasi</b>. Pipeline model deteksi untuk foto sungguhan dan backend Laravel + PostGIS ada di repositori.</p>
       <p class="small">Bukan produk resmi Esri atau PLN. Dibangun dengan ArcGIS Maps SDK for JavaScript dan Calcite Design System.</p>
       <calcite-button slot="footer-end" id="about-close">Tutup</calcite-button>

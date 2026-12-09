@@ -93,3 +93,23 @@ def test_reconcile_exact_cases():
     assert byid["RK-A"]["status"] == "cocok" and abs(byid["RK-A"]["jarak_m"] - 2) < 0.01
     assert byid["RK-B"]["status"] == "atribut_beda"
     assert byid["RK-C"]["status"] == "hilang"
+
+
+def test_transmission_network_creates_new_towers():
+    """Jaringan transmisi saja (kondisi nyata OSM di DIY): menara tiap ~300 m."""
+    proj = LocalProjection(LON0, LAT0)
+    els, geom = [], []
+    for i in range(150):
+        lon, lat = proj.to_lonlat(i * 300, i * 40)
+        els.append({"type": "node", "id": 7000 + i, "lat": lat, "lon": lon, "tags": {"power": "tower"}})
+        geom.append({"lat": lat, "lon": lon})
+    # jalur kedua tanpa menara terpetakan
+    geom2 = [dict(zip(("lon", "lat"), proj.to_lonlat(0, 5000 + j * 400))) for j in range(30)]
+    els.append({"type": "way", "id": 9100, "tags": {"power": "line", "voltage": "150000"}, "geometry": geom})
+    els.append({"type": "way", "id": 9101, "tags": {"power": "line"}, "geometry": geom2})
+    layers = convert({"elements": els})
+    det = simulate(layers["gis_assets"], layers["network_lines"])
+    rekon, summary = reconcile(layers["gis_assets"], det)
+    baru = [f for f in rekon["features"] if f["properties"]["status"] == "baru"]
+    assert baru and all(f["properties"]["kelas"] == "menara" for f in baru)
+    assert summary["per_kelas"]["menara"]["cocok"] > 130

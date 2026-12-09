@@ -89,7 +89,8 @@ def centroid(coords: Iterable[list[float]]) -> tuple[float, float]:
 
 def assemble_rings(ways: list[list[list[float]]]) -> list[list[list[float]]]:
     """Gabungkan potongan garis (anggota relasi batas) menjadi ring tertutup."""
-    pool = [list(w) for w in ways if len(w) >= 2]
+    # Bulatkan koordinat agar ujung-ujung garis yang sama persis cocok.
+    pool = [[[round(x, 7), round(y, 7)] for x, y in w] for w in ways if len(w) >= 2]
     rings = []
     while pool:
         ring = pool.pop(0)

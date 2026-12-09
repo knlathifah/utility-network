@@ -1,6 +1,6 @@
 """SIMULASI hasil deteksi AI dari foto survei.
 
-Belum ada foto drone/street-level publik untuk Kota Yogyakarta, jadi hasil
+Belum ada foto drone/citra berlabel publik untuk D.I. Yogyakarta, jadi hasil
 "deteksi" di sini dibangkitkan dari data OSM dengan aturan yang tetap dan
 seed acak yang tetap (hasil selalu sama untuk data OSM yang sama).
 Setiap fitur diberi `simulated: true`. Ganti file ini dengan keluaran model
@@ -12,8 +12,10 @@ Aturan:
 - Sebagian kecil aset OSM sengaja tidak terdeteksi -> akan jadi status "hilang".
 - Untuk aset yang punya tag `material`, sebagian kecil deteksi membaca
   material berbeda -> status "atribut_beda".
-- Tiang "baru" disisipkan di sepanjang jaringan distribusi pada titik yang
-  jauh (>= MIN_GAP_NEW m) dari tiang OSM mana pun -> status "baru".
+- Aset "baru" disisipkan di sepanjang jalur listrik OSM pada titik yang jauh
+  dari aset mana pun (>= MIN_GAP_NEW m; untuk SUTT/SUTET >= MIN_GAP_TOWER m,
+  karena jarak antarmenara ratusan meter) -> status "baru". Di jalur transmisi
+  yang disisipkan adalah menara, di jaringan distribusi adalah tiang.
 """
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ P_DETECT = 0.955
 P_MATERIAL_MISREAD = 0.06
 NEW_RATIO = 0.035
 MIN_GAP_NEW = 25.0
+MIN_GAP_TOWER = 150.0
 POS_SIGMA_M = 1.2
 MATERIALS = ["concrete", "steel", "wood"]
 DETECTABLE = {"tiang", "menara", "trafo"}
@@ -75,7 +78,7 @@ def simulate(gis_assets: dict, network_lines: dict) -> dict:
         dlon, dlat = proj.to_lonlat(x + dx, y + dy)
         add(dlon, dlat, p["kelas"], material, note)
 
-    # Tiang baru di sepanjang jaringan distribusi.
+    # Aset baru di sepanjang jalur listrik (menara di SUTT/SUTET, tiang di distribusi).
     lines = [l for l in network_lines["features"] if l["properties"].get("power") in ("minor_line", "line")]
     lines.sort(key=lambda l: l["properties"]["line_id"])
     target = max(1, round(len(feats) * NEW_RATIO)) if lines else 0
@@ -83,17 +86,22 @@ def simulate(gis_assets: dict, network_lines: dict) -> dict:
     while target > 0 and tries < target * 60:
         tries += 1
         line = rng.choice(lines)
+        transmisi = line["properties"].get("power") == "line"
+        gap = MIN_GAP_TOWER if transmisi else MIN_GAP_NEW
         coords = line["geometry"]["coordinates"]
         length = line_length_m(proj, coords)
-        if length < MIN_GAP_NEW * 2:
+        if length < gap * 2:
             continue
-        lon, lat = point_along(proj, coords, rng.uniform(MIN_GAP_NEW, length - MIN_GAP_NEW))
+        lon, lat = point_along(proj, coords, rng.uniform(gap, length - gap))
         x, y = proj.to_xy(lon, lat)
-        if index.within(x, y, MIN_GAP_NEW):
+        if index.within(x, y, gap):
             continue
         index.add(x, y, None)
         dlon, dlat = proj.to_lonlat(x + rng.gauss(0, POS_SIGMA_M), y + rng.gauss(0, POS_SIGMA_M))
-        add(dlon, dlat, "tiang", rng.choice(["concrete", "concrete", "steel"]), "tiang baru di jalur OSM")
+        if transmisi:
+            add(dlon, dlat, "menara", "steel", "menara baru di jalur SUTT/SUTET OSM")
+        else:
+            add(dlon, dlat, "tiang", rng.choice(["concrete", "concrete", "steel"]), "tiang baru di jalur OSM")
         target -= 1
 
     return {"type": "FeatureCollection", "features": out}

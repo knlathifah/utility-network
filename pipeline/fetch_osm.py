@@ -1,4 +1,4 @@
-"""Ambil data jaringan listrik Kota Yogyakarta dari OpenStreetMap (Overpass API)
+"""Ambil data jaringan listrik D.I. Yogyakarta dari OpenStreetMap (Overpass API)
 lalu ubah menjadi GeoJSON yang dipakai pipeline.
 
 Data OSM: © kontributor OpenStreetMap, lisensi ODbL 1.0.
@@ -19,21 +19,24 @@ ENDPOINTS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 
-# Kota Yogyakarta = admin_level 5 di bawah Provinsi DIY.
-AREA = '["boundary"="administrative"]["admin_level"="5"]["name"~"^(Kota )?Yogyakarta$"]'
-# Cadangan jika area tidak ditemukan: kotak batas kota (selatan, barat, utara, timur).
-BBOX = (-7.8400, 110.3400, -7.7550, 110.4120)
+# Relasi OSM "Daerah Istimewa Yogyakarta" (admin_level 4). Di OSM, jaringan distribusi
+# (tiang/trafo) di DIY hampir belum dipetakan, jadi proyek ini fokus ke jaringan transmisi.
+REL_ID = 5616105
+AREA_ID = 3_600_000_000 + REL_ID
+WILAYAH = "D.I. Yogyakarta"
+# Cadangan jika area gagal: kotak batas DIY (selatan, barat, utara, timur).
+BBOX = (-8.2100, 110.0000, -7.5400, 110.8400)
 
 QUERY_AREA = f"""
-[out:json][timeout:240];
-rel{AREA}->.r;
-.r map_to_area->.a;
+[out:json][timeout:600];
+area({AREA_ID})->.a;
 (
   node["power"~"^(pole|tower|transformer|substation)$"](area.a);
   way["power"~"^(line|minor_line|cable|substation)$"](area.a);
 );
 out tags geom;
-.r out tags geom;
+rel({REL_ID});
+out tags geom;
 """
 
 
@@ -41,7 +44,7 @@ def query_bbox() -> str:
     s, w, n, e = BBOX
     b = f"({s},{w},{n},{e})"
     return f"""
-[out:json][timeout:240];
+[out:json][timeout:600];
 (
   node["power"~"^(pole|tower|transformer|substation)$"]{b};
   way["power"~"^(line|minor_line|cable|substation)$"]{b};
@@ -52,10 +55,10 @@ out tags geom;
 
 def overpass(query: str) -> dict:
     last = None
-    for attempt in range(3):
+    for attempt in range(5):
         for url in ENDPOINTS:
             try:
-                r = requests.post(url, data={"data": query}, timeout=300,
+                r = requests.post(url, data={"data": query}, timeout=660,
                                   headers={"User-Agent": "geoai-rekon-aset-yogyakarta (github)"})
                 if r.status_code == 200:
                     data = r.json()
@@ -66,14 +69,14 @@ def overpass(query: str) -> dict:
             except (requests.RequestException, ValueError) as exc:  # noqa: PERF203
                 last = f"{url} -> {exc}"
             print(f"::warning::{last}")
-        time.sleep(20 * (attempt + 1))
+        time.sleep(min(30 * 2 ** attempt, 300))  # server Overpass sering penuh: tunggu makin lama
     raise RuntimeError(f"Overpass gagal: {last}")
 
 
 def fetch(raw_path: Path) -> dict:
     data = overpass(QUERY_AREA)
     n_power = sum(1 for el in data.get("elements", []) if el.get("tags", {}).get("power"))
-    print(f"Overpass (area Kota Yogyakarta): {len(data.get('elements', []))} elemen, {n_power} bertag power")
+    print(f"Overpass (area {WILAYAH}): {len(data.get('elements', []))} elemen, {n_power} bertag power")
     if not n_power:
         print("Area admin tidak ditemukan / kosong, memakai bbox cadangan.")
         data = overpass(query_bbox())
@@ -103,9 +106,16 @@ def convert(raw: dict) -> dict[str, dict]:
                      for m in el.get("members", [])
                      if m.get("type") == "way" and m.get("role") in ("outer", "") and m.get("geometry")]
             rings = assemble_rings(outer)
+            print(f"Batas wilayah: {len(outer)} potongan garis -> {len(rings)} ring tertutup")
             if rings:
-                boundary.append({"type": "Feature", "properties": {"name": tags.get("name"), "osm_id": osm_id},
-                                 "geometry": {"type": "MultiPolygon", "coordinates": [[r] for r in rings]}})
+                geometry = {"type": "MultiPolygon", "coordinates": [[r] for r in rings]}
+            elif outer:  # cadangan: tampilkan sebagai garis tepi
+                print("::warning::Batas wilayah tidak tertutup; disimpan sebagai MultiLineString.")
+                geometry = {"type": "MultiLineString", "coordinates": outer}
+            else:
+                continue
+            boundary.append({"type": "Feature", "properties": {"name": tags.get("name"), "osm_id": osm_id},
+                             "geometry": geometry})
             continue
         if el["type"] == "node" and power in ASSET_CLASS:
             props = {"asset_id": f"OSM-{osm_id}", "osm_id": osm_id, "kelas": ASSET_CLASS[power], **_clean_tags(tags)}

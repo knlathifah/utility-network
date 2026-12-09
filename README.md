@@ -1,14 +1,14 @@
 # Rekon Aset GeoAI · Utility Network
 
-Prototipe **rekonsiliasi aset jaringan listrik** dengan GeoAI untuk Kota Yogyakarta.
-Hasil deteksi tiang dan trafo dari foto survei dibandingkan dengan data GIS jaringan.
+Prototipe **rekonsiliasi aset jaringan listrik** dengan GeoAI untuk D.I. Yogyakarta.
+Hasil deteksi menara, tiang, dan trafo dari citra atau foto survei dibandingkan dengan data GIS jaringan.
 Tujuannya menemukan aset yang **belum terdata**, **hilang**, atau **atributnya salah**.
 
 **Demo publik:** https://knlathifah.github.io/utility-network/
 
-> ⚠️ **Deteksi AI di demo publik adalah SIMULASI.** Data jaringan (tiang, trafo, jalur listrik) adalah
-> data nyata dari OpenStreetMap. Titik "deteksi" dibuat dari data OSM dengan aturan yang terdokumentasi,
-> karena belum ada foto survei publik untuk wilayah ini. Status di peta **bukan** kondisi lapangan sebenarnya.
+> ⚠️ **Deteksi AI di demo publik adalah SIMULASI.** Data jaringan (menara transmisi dan jalur SUTT/SUTET)
+> adalah data nyata dari OpenStreetMap. Titik "deteksi" dibuat dari data OSM dengan aturan yang terdokumentasi,
+> karena belum ada citra atau foto survei berlabel yang publik untuk wilayah ini. Status di peta **bukan** kondisi lapangan sebenarnya.
 > Proyek ini bukan produk resmi Esri atau PLN.
 
 ---
@@ -44,18 +44,25 @@ backend/    Laravel 13 + PostgreSQL/PostGIS: API GeoJSON, rekonsiliasi, review p
 
 | Lapisan | Sumber | Tag OSM |
 |---|---|---|
-| Aset GIS | OpenStreetMap, wilayah administratif Kota Yogyakarta | `power=pole`, `tower`, `transformer`, `substation` |
+| Aset GIS | OpenStreetMap, wilayah administratif D.I. Yogyakarta (relasi [5616105](https://www.openstreetmap.org/relation/5616105)) | `power=tower`, `pole`, `transformer`, `substation` |
 | Jalur listrik | OpenStreetMap | `power=line`, `minor_line`, `cable` |
 | Deteksi | **Simulasi** (`pipeline/simulate.py`, seed tetap) | — |
 
-Data diambil lewat Overpass API. Jika batas administratif tidak ditemukan, dipakai kotak batas cadangan.
+Data diambil lewat Overpass API. Jika area administratif gagal diambil, dipakai kotak batas cadangan.
+
+**Mengapa transmisi, bukan distribusi?** Saat proyek dibuat (Desember 2026), OSM untuk seluruh DIY hanya
+memuat ±43 tiang distribusi dan tidak ada trafo, sedangkan menara transmisi ±500 buah dengan ±37 jalur.
+Kota Yogyakarta sendiri hanya memuat 2 gardu. Karena itu demo berfokus ke jaringan transmisi. Pipeline tetap
+mendukung tiang dan trafo, jadi begitu data distribusi bertambah di OSM (atau diganti data GIS sendiri),
+data itu ikut diproses.
 File di `data/` bisa diunduh langsung atau dari menu *Data & metode* di situs.
 
 Aturan simulasi (bisa dicek di kode):
 - ±95,5% aset OSM "terdeteksi", posisinya digeser acak (σ 1,2 m) untuk meniru error GPS dan model.
 - Sisanya sengaja tidak terdeteksi, sehingga berstatus *hilang*.
 - 6% aset yang punya tag `material` dibaca berbeda, sehingga berstatus *atribut berbeda*.
-- Tiang baru (±3,5% dari jumlah aset) disisipkan di jalur listrik yang berjarak ≥ 25 m dari tiang OSM, sehingga berstatus *baru*.
+- Aset baru (±3,5% dari jumlah aset) disisipkan di sepanjang jalur listrik: menara di SUTT/SUTET (≥ 150 m
+  dari menara OSM) atau tiang di jaringan distribusi (≥ 25 m). Statusnya *baru*.
 
 Data jaringan © kontributor OpenStreetMap, lisensi [ODbL 1.0](https://opendatacommons.org/licenses/odbl/).
 Turunan data di `data/` juga berlisensi ODbL.
@@ -134,8 +141,8 @@ dalam format yang dibaca situs statis.
 
 ## Memakai foto sungguhan
 
-1. Kumpulkan foto ber-GPS (drone atau kamera mobil), lalu beri label kotak `tiang`, `menara`, `trafo`
-   (mis. dengan Label Studio atau CVAT). Mulai dari beberapa ratus foto tiang.
+1. Kumpulkan citra atau foto ber-GPS (drone, kamera mobil, atau citra satelit resolusi tinggi), lalu beri
+   label kotak `menara`, `tiang`, `trafo` (mis. dengan Label Studio atau CVAT). Mulai dari beberapa ratus contoh.
 2. Latih model YOLO: `yolo detect train data=dataset.yaml model=yolo11n.pt epochs=100`.
    Alternatifnya, pakai `arcgis.learn` di ArcGIS Pro / ArcGIS Notebooks.
 3. Jalankan `python pipeline/detect.py --photos foto/ --weights best.pt --out data/detections.geojson`.

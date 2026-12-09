@@ -80,7 +80,7 @@ const rekonRenderer = {
   field: "status",
   legendOptions: { title: "Status rekonsiliasi" },
   uniqueValueInfos: [
-    { value: "cocok", label: STATUS.cocok.label, symbol: marker("circle", [...STATUS.cocok.color, 0.85], 5, [255, 255, 255, 0.9], 0.5) },
+    { value: "cocok", label: STATUS.cocok.label, symbol: marker("circle", [...STATUS.cocok.color, 0.9], 6, [255, 255, 255, 0.9], 0.75) },
     { value: "atribut_beda", label: STATUS.atribut_beda.label, symbol: marker("square", STATUS.atribut_beda.color, 9) },
     { value: "hilang", label: STATUS.hilang.label, symbol: marker("circle", [255, 255, 255, 0.9], 9, STATUS.hilang.color, 2.5) },
     { value: "baru", label: STATUS.baru.label, symbol: marker("diamond", STATUS.baru.color, 11) },
@@ -90,7 +90,7 @@ const rekonRenderer = {
 
 const layers = {
   boundary: new GeoJSONLayer({
-    url: DATA + "boundary.geojson", title: "Batas Kota Yogyakarta", legendEnabled: false,
+    url: DATA + "boundary.geojson", title: "Batas D.I. Yogyakarta", legendEnabled: false,
     renderer: { type: "simple", symbol: { type: "simple-fill", color: [0, 0, 0, 0], outline: { color: [50, 50, 50, 0.8], width: 1.5, style: "dash" } } },
     popupEnabled: false,
   }),
@@ -100,20 +100,20 @@ const layers = {
       type: "unique-value", field: "power", defaultLabel: "Lainnya",
       defaultSymbol: { type: "simple-line", color: [21, 54, 99, 0.85], width: 1.25 },
       uniqueValueInfos: [
-        { value: "line", label: "Saluran tegangan tinggi/menengah", symbol: { type: "simple-line", color: [21, 54, 99, 0.95], width: 2.5 } },
+        { value: "line", label: "SUTT/SUTET (transmisi)", symbol: { type: "simple-line", color: [21, 54, 99, 0.95], width: 2 } },
         { value: "minor_line", label: "Jaringan distribusi", symbol: { type: "simple-line", color: [21, 54, 99, 0.8], width: 1.25 } },
         { value: "cable", label: "Kabel", symbol: { type: "simple-line", color: [21, 54, 99, 0.8], width: 1.25, style: "dash" } },
       ],
     },
-    popupTemplate: { title: "{jenis}", content: "ID: {line_id}<br>Tegangan: {voltage}<br>Operator: {operator}" },
+    popupTemplate: { title: "{jenis}", content: "ID: {line_id}<br>Nama: {name}<br>Tegangan (V): {voltage}<br>Operator: {operator}" },
   }),
   gis: new GeoJSONLayer({
-    url: DATA + "gis_assets.geojson", title: "Aset GIS (OSM)", visible: false,
+    url: DATA + "gis_assets.geojson", title: "Aset GIS (OSM)", visible: false, minScale: 150000,
     renderer: { type: "simple", symbol: marker("circle", [70, 70, 70, 0.8], 4, [255, 255, 255, 0.8], 0.5), label: "Aset dari OSM" },
     popupTemplate: { title: "{kelas} {asset_id}", content: "Material: {material}<br>Operator: {operator}<br>Ref: {ref}" },
   }),
   detections: new GeoJSONLayer({
-    url: DATA + "detections.geojson", title: "Deteksi AI (simulasi)", visible: false,
+    url: DATA + "detections.geojson", title: "Deteksi AI (simulasi)", visible: false, minScale: 150000,
     renderer: { type: "simple", symbol: marker("x", [120, 60, 200, 0.9], 6, [120, 60, 200, 0.9], 1.5), label: "Titik deteksi simulasi" },
     popupTemplate: { title: "Deteksi {detection_id} (simulasi)", content: "Kelas: {kelas}<br>Keyakinan: {confidence}<br>Foto: {foto}" },
   }),
@@ -294,7 +294,7 @@ async function select(f, zoom) {
   }
   if (zoom) {
     const [lon, lat] = f.geometry.coordinates;
-    mapEl.goTo({ center: [lon, lat], zoom: Math.max(mapEl.zoom, 18) });
+    mapEl.goTo({ center: [lon, lat], zoom: Math.max(mapEl.zoom, 17) });
   }
   const info = STATUS[p.status];
   const rows = [

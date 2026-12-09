@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from fetch_osm import convert, fetch  # noqa: E402
+from fetch_osm import WILAYAH, convert, fetch  # noqa: E402
 from reconcile import reconcile  # noqa: E402
 from simulate import SEED, simulate  # noqa: E402
 
@@ -46,7 +46,7 @@ def main() -> int:
         kelas_count[k] = kelas_count.get(k, 0) + 1
 
     summary.update({
-        "wilayah": "Kota Yogyakarta",
+        "wilayah": WILAYAH,
         "dibuat": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "osm_snapshot": layers["osm_base"],
         "jumlah_aset_gis": kelas_count,
