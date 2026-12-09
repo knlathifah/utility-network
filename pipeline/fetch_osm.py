@@ -58,18 +58,23 @@ def overpass(query: str) -> dict:
                 r = requests.post(url, data={"data": query}, timeout=300,
                                   headers={"User-Agent": "geoai-rekon-aset-yogyakarta (github)"})
                 if r.status_code == 200:
-                    return r.json()
-                last = f"{url} -> HTTP {r.status_code}"
-            except requests.RequestException as exc:  # noqa: PERF203
+                    data = r.json()
+                    if data.get("remark"):
+                        print(f"::warning::Overpass {url}: {data['remark'][:300]}")
+                    return data
+                last = f"{url} -> HTTP {r.status_code}: {r.text[:200]}"
+            except (requests.RequestException, ValueError) as exc:  # noqa: PERF203
                 last = f"{url} -> {exc}"
+            print(f"::warning::{last}")
         time.sleep(20 * (attempt + 1))
     raise RuntimeError(f"Overpass gagal: {last}")
 
 
 def fetch(raw_path: Path) -> dict:
     data = overpass(QUERY_AREA)
-    has_power = any(el.get("tags", {}).get("power") for el in data.get("elements", []))
-    if not has_power:
+    n_power = sum(1 for el in data.get("elements", []) if el.get("tags", {}).get("power"))
+    print(f"Overpass (area Kota Yogyakarta): {len(data.get('elements', []))} elemen, {n_power} bertag power")
+    if not n_power:
         print("Area admin tidak ditemukan / kosong, memakai bbox cadangan.")
         data = overpass(query_bbox())
     raw_path.parent.mkdir(parents=True, exist_ok=True)

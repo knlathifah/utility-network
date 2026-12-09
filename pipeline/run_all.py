@@ -72,11 +72,18 @@ def main() -> int:
             shutil.copy(args.out / name, args.web / name)
 
     if not layers["gis_assets"]["features"]:
-        print("PERINGATAN: tidak ada aset listrik ditemukan.", file=sys.stderr)
+        print("::error::Tidak ada aset listrik ditemukan dari OSM.")
         return 1
     print(json.dumps({k: summary[k] for k in ("total", "status", "jumlah_aset_gis", "jumlah_deteksi")}, indent=2))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except Exception as exc:  # tampilkan sebagai anotasi GitHub Actions
+        import traceback
+
+        tb = traceback.format_exc().replace("\n", "%0A")
+        print(f"::error title=Pipeline gagal::{exc}%0A{tb}")
+        raise
