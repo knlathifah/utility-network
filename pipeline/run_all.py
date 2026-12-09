@@ -37,6 +37,13 @@ def main() -> int:
 
     raw = json.loads(args.raw.read_text()) if args.raw else fetch(ROOT / "build" / "osm_raw.json")
     layers = convert(raw)
+    # Server Overpass sering penuh; jika batas wilayah gagal diambil, pakai versi sebelumnya.
+    prev = args.out / "boundary.geojson"
+    if not layers["boundary"]["features"] and prev.exists():
+        old = json.loads(prev.read_text())
+        if old.get("features"):
+            print("Batas wilayah memakai snapshot sebelumnya.")
+            layers["boundary"] = old
     detections = simulate(layers["gis_assets"], layers["network_lines"])
     rekon, summary = reconcile(layers["gis_assets"], detections)
 

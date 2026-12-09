@@ -101,9 +101,6 @@ def _clean_tags(tags: dict) -> dict:
 def convert(raw: dict) -> dict[str, dict]:
     """OSM JSON -> {'boundary','network_lines','gis_assets'} sebagai FeatureCollection."""
     lines, assets, boundary = [], [], []
-    rels = [el for el in raw.get("elements", []) if el["type"] == "relation"]
-    roles = sorted({(m.get("type"), m.get("role"), "geometry" in m) for r in rels for m in r.get("members", [])})
-    print(f"::notice title=Relasi batas::{len(rels)} relasi; tag={[r.get('tags', {}).get('boundary') for r in rels]}; anggota={roles[:8]}")
     for el in raw.get("elements", []):
         tags = el.get("tags", {})
         power = tags.get("power")
@@ -113,7 +110,7 @@ def convert(raw: dict) -> dict[str, dict]:
                      for m in el.get("members", [])
                      if m.get("type") == "way" and m.get("role") in ("outer", "") and m.get("geometry")]
             rings = assemble_rings(outer)
-            print(f"::notice title=Batas wilayah::{len(outer)} potongan garis -> {len(rings)} ring tertutup")
+            print(f"Batas wilayah: {len(outer)} potongan garis -> {len(rings)} ring tertutup")
             if rings:
                 geometry = {"type": "MultiPolygon", "coordinates": [[r] for r in rings]}
             elif outer:  # cadangan: tampilkan sebagai garis tepi
