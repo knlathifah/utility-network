@@ -16,9 +16,15 @@ AREAS = {
 for name, sel in AREAS.items():
     if name.endswith("(rel)"):
         q = f"[out:json][timeout:120];{sel};out tags;"
-        r = requests.post(URL, data={"data": q}, timeout=200)
-        rels = [(e["id"], e["tags"].get("name"), e["tags"].get("admin_level")) for e in r.json()["elements"]]
-        print(f"::warning title=REL::{rels}")
+        for attempt in range(3):
+            try:
+                r = requests.post(URL, data={"data": q}, timeout=200)
+                rels = [(e["id"], e["tags"].get("name"), e["tags"].get("admin_level")) for e in r.json()["elements"]]
+                print(f"::warning title=REL::{rels}")
+                break
+            except Exception as exc:
+                print(f"::warning title=REL gagal::{exc} {getattr(r, 'status_code', '')}")
+                time.sleep(20)
         continue
     q = f"""[out:json][timeout:180];{sel}->.r;.r map_to_area->.a;
     node["power"="pole"](area.a);out count;node["power"="tower"](area.a);out count;
@@ -31,5 +37,5 @@ for name, sel in AREAS.items():
             break
         except Exception as exc:
             print(f"::warning title={name} gagal::{exc}")
-            time.sleep(15)
+            time.sleep(30)
     time.sleep(5)
