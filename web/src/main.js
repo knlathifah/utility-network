@@ -52,6 +52,7 @@ const el = (tag, attrs = {}, ...children) => {
 };
 
 const statusLabel = (s) => t(`status.${s}`);
+const regionLabel = (r) => (r ? t(`region.${r}`).replace(/^region\./, "") : "–");
 const statusShort = (s) => t(`statusShort.${s}`);
 const kelasLabel = (k) => (k ? t(`kelas.${k}`) : "–").replace(/^kelas\./, "");
 const materialLabel = (m) => (m ? t(`material.${m}`).replace(/^material\./, "") : null);
@@ -143,6 +144,21 @@ const marker = (style, color, size, outline = [255, 255, 255, 1], width = 1) => 
   type: "simple-marker", style, color, size, outline: { color: outline, width },
 });
 const NAVY = [21, 54, 99];
+
+// Isi popup dibangun dengan DOM (bukan template string) supaya nilai kode dari data ikut diterjemahkan.
+function popupRows(attrs, rows) {
+  // Popup dirender di shadow DOM, jadi gaya ditulis inline, bukan lewat style.css.
+  const dl = el("dl", { style: "display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0" });
+  for (const [label, field, format] of rows) {
+    const raw = attrs[field];
+    const value = raw == null || raw === "" ? "–" : String(format ? format(raw) ?? raw : raw);
+    dl.append(
+      el("dt", { text: t(label), style: "color:var(--calcite-color-text-2)" }),
+      el("dd", { text: value, style: "margin:0;overflow-wrap:anywhere" }),
+    );
+  }
+  return dl;
+}
 const PURPLE = [120, 60, 200, 0.9];
 
 const layers = {
@@ -170,15 +186,27 @@ function applyLayerText() {
       { value: "cable", label: t("line.cable"), symbol: { type: "simple-line", color: [...NAVY, 0.8], width: 1.25, style: "dash" } },
     ],
   };
-  layers.lines.popupTemplate = { title: "{jenis}", content: t("popup.line") };
+  layers.lines.popupTemplate = {
+    title: ({ graphic: g }) => t(`line.${g.attributes.power}`).replace(/^line\./, t("line.other")),
+    content: ({ graphic: g }) => popupRows(g.attributes, [
+      ["popup.id", "line_id"], ["popup.name", "name"], ["popup.voltage", "voltage"], ["popup.operator", "operator"]]),
+  };
 
   layers.gis.title = t("layer.gis");
   layers.gis.renderer = { type: "simple", symbol: marker("circle", [70, 70, 70, 0.8], 4, [255, 255, 255, 0.8], 0.5), label: t("layer.gisLegend") };
-  layers.gis.popupTemplate = { title: "{kelas} {asset_id}", content: t("popup.gis") };
+  layers.gis.popupTemplate = {
+    title: ({ graphic: g }) => `${kelasLabel(g.attributes.kelas)} ${g.attributes.asset_id}`,
+    content: ({ graphic: g }) => popupRows(g.attributes, [
+      ["popup.material", "material", materialLabel], ["popup.operator", "operator"], ["popup.ref", "ref"]]),
+  };
 
   layers.detections.title = t("layer.detections");
   layers.detections.renderer = { type: "simple", symbol: marker("x", PURPLE, 6, PURPLE, 1.5), label: t("layer.detectionsLegend") };
-  layers.detections.popupTemplate = { title: t("popup.detTitle"), content: t("popup.det") };
+  layers.detections.popupTemplate = {
+    title: ({ graphic: g }) => t("popup.detTitle", { id: g.attributes.detection_id }),
+    content: ({ graphic: g }) => popupRows(g.attributes, [
+      ["popup.kelas", "kelas", kelasLabel], ["popup.confidence", "confidence", confidence], ["popup.foto", "foto"]]),
+  };
 
   layers.rekon.title = t("layer.rekon");
   layers.rekon.renderer = {
@@ -298,7 +326,7 @@ function renderSummary() {
     .map(([k, n]) => t(`kelasN.${k}`, { n: num(n) }).replace(/^kelasN\./, `${num(n)} `))
     .join(", ");
   const rows = [
-    ["meta.wilayah", summary.wilayah],
+    ["meta.wilayah", regionLabel(summary.wilayah)],
     ["meta.aset", aset],
     ["meta.segmen", num(summary.jumlah_jaringan)],
     ["meta.deteksi", num(summary.jumlah_deteksi)],
@@ -307,7 +335,7 @@ function renderSummary() {
     ["meta.diproses", dibuat],
   ];
   $("#meta").replaceChildren(...rows.flatMap(([a, b]) => [el("dt", { text: t(a) }), el("dd", { text: b })]));
-  $('[data-panel-id="ringkasan"]').description = t("ringkasan.desc", { wilayah: summary.wilayah, tanggal: snap });
+  $('[data-panel-id="ringkasan"]').description = t("ringkasan.desc", { wilayah: regionLabel(summary.wilayah), tanggal: snap });
 }
 
 function itemLabel(p) {
@@ -425,6 +453,7 @@ function applyHeaderText() {
   const logo = $("#nav-logo");
   // Di ponsel header hanya memuat judul, label simulasi, dan pilihan bahasa.
   // Tentang proyek tetap bisa dibuka dari panel Data & metode.
+  logo.heading = mobile ? t("nav.headingShort") : t("nav.heading");
   logo.description = mobile ? "" : t("nav.description");
   if (mobile) { logo.icon = undefined; logo.removeAttribute("icon"); } else logo.icon = "utility-network";
   $("#sim-chip").textContent = mobile ? t("nav.simShort") : t("nav.sim");
