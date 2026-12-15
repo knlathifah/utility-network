@@ -134,10 +134,6 @@ shell.detailPanel.addEventListener("calcitePanelClose", () => {
   closeDetail();
 });
 
-const openAbout = () => ($("#about-dialog").open = true);
-$("#about-btn").addEventListener("click", openAbout);
-$("#about-link").addEventListener("click", openAbout);
-$("#about-close").addEventListener("click", () => ($("#about-dialog").open = false));
 
 // Simbol dan teks lapisan. Teks legenda dan popup dibangun ulang saat bahasa berganti.
 const marker = (style, color, size, outline = [255, 255, 255, 1], width = 1) => ({
@@ -451,14 +447,12 @@ async function select(f, zoom) {
 function applyHeaderText() {
   const mobile = MOBILE.matches;
   const logo = $("#nav-logo");
-  // Di ponsel header hanya memuat judul, label simulasi, dan pilihan bahasa.
-  // Tentang proyek tetap bisa dibuka dari panel Data & metode.
+  // Di ponsel judul dipendekkan dan deskripsi disembunyikan supaya pilihan bahasa tidak terdorong keluar layar.
   logo.heading = mobile ? t("nav.headingShort") : t("nav.heading");
   logo.description = mobile ? "" : t("nav.description");
   if (mobile) { logo.icon = undefined; logo.removeAttribute("icon"); } else logo.icon = "utility-network";
   $("#sim-chip").textContent = mobile ? t("nav.simShort") : t("nav.sim");
   $("#sim-chip").label = t("nav.sim");
-  $("#about-btn").hidden = mobile;
 }
 
 function applyLanguage(code) {

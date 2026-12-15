@@ -10,7 +10,6 @@ const STRINGS = {
     "nav.description": "D.I. Yogyakarta · jaringan transmisi OSM vs deteksi AI",
     "nav.sim": "Deteksi AI: simulasi",
     "nav.simShort": "Simulasi",
-    "nav.about": "Tentang data",
 
     "action.ringkasan": "Ringkasan",
     "action.daftar": "Daftar temuan",
@@ -102,9 +101,6 @@ const STRINGS = {
 
     "about.heading": "Tentang proyek ini",
     "about.p1": "Prototipe <b>rekonsiliasi aset jaringan listrik</b> dengan GeoAI. Hasil deteksi menara, tiang, dan trafo dari citra atau foto survei dibandingkan dengan data GIS jaringan untuk menemukan aset yang belum terdata, hilang, atau atributnya salah.",
-    "about.p2": "Di demo publik ini data GIS berasal dari OpenStreetMap, dan <b>deteksi AI masih simulasi</b>. Pipeline deteksi untuk foto sungguhan dan backend Laravel + PostGIS ada di repositori.",
-    "about.p3": "Bukan produk resmi Esri atau PLN. Dibangun dengan ArcGIS Maps SDK for JavaScript dan Calcite Design System.",
-    "about.close": "Tutup",
 
     "error.title": "Data belum tersedia",
     "error.body": "Jalankan pipeline data (python pipeline/run_all.py) atau tunggu GitHub Actions selesai.",
@@ -165,7 +161,6 @@ const STRINGS = {
     "nav.description": "Yogyakarta · OSM transmission network vs AI detections",
     "nav.sim": "AI detection: simulated",
     "nav.simShort": "Simulated",
-    "nav.about": "About the data",
 
     "action.ringkasan": "Summary",
     "action.daftar": "Findings",
@@ -257,9 +252,6 @@ const STRINGS = {
 
     "about.heading": "About this project",
     "about.p1": "A prototype for <b>power network asset reconciliation</b> with GeoAI. Towers, poles, and transformers detected in imagery or survey photos are compared with GIS network data to find assets that are unrecorded, missing, or have wrong attributes.",
-    "about.p2": "In this public demo the GIS data comes from OpenStreetMap and the <b>AI detections are simulated</b>. The detection pipeline for real photos and the Laravel + PostGIS backend are in the repository.",
-    "about.p3": "Not an official Esri or PLN product. Built with ArcGIS Maps SDK for JavaScript and Calcite Design System.",
-    "about.close": "Close",
 
     "error.title": "Data not available yet",
     "error.body": "Run the data pipeline (python pipeline/run_all.py) or wait for GitHub Actions to finish.",

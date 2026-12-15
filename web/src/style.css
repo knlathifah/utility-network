@@ -8,7 +8,7 @@ html, body {
 
 arcgis-map { height: 100%; width: 100%; }
 
-.nav-end { display: flex; align-items: center; gap: 8px; padding-inline-end: 12px; }
+.nav-end { display: flex; align-items: center; gap: 12px; padding-inline-end: 16px; }
 .pad { padding: 12px 16px; }
 .pad-sm { padding: 8px 12px; }
 
@@ -92,6 +92,7 @@ arcgis-map { height: 100%; width: 100%; }
 
 .prose { font-size: var(--calcite-font-size--1); line-height: 1.55; }
 .prose h3 { font-size: var(--calcite-font-size-0); margin: 16px 0 6px; }
+.prose h3.first { margin-top: 0; }
 .prose ul { padding-inline-start: 18px; margin: 6px 0; }
 .prose li + li { margin-top: 4px; }
 .prose code { font-size: 0.92em; background: var(--calcite-color-foreground-2); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
