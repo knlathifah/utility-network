@@ -298,7 +298,7 @@ export const LANGS = ["id", "en"];
 const LOCALE = { id: "id-ID", en: "en-GB" };
 const STORAGE_KEY = "rekon-lang";
 
-let current = "id";
+let current = "en";
 const listeners = new Set();
 
 export function initialLang() {
@@ -308,7 +308,7 @@ export function initialLang() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (LANGS.includes(saved)) return saved;
   } catch { /* penyimpanan bisa diblokir (mode privat, iframe) */ }
-  return "id";
+  return "en";
 }
 
 export const lang = () => current;
@@ -316,7 +316,7 @@ export const locale = () => LOCALE[current];
 
 // Placeholder yang tidak ada di vars dibiarkan apa adanya, supaya {field} di popup ArcGIS tetap utuh.
 export function t(key, vars) {
-  const s = STRINGS[current][key] ?? STRINGS.id[key] ?? key;
+  const s = STRINGS[current][key] ?? STRINGS.en[key] ?? key;
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s;
 }
 
