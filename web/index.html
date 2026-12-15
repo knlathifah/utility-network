@@ -1,86 +1,95 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Rekon Aset GeoAI · D.I. Yogyakarta</title>
-  <meta name="description" content="Rekonsiliasi aset jaringan transmisi listrik D.I. Yogyakarta: data OpenStreetMap dibandingkan dengan deteksi AI (simulasi) memakai ArcGIS Maps SDK for JavaScript dan Calcite Design System." />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>GeoAI Asset Reconciliation · Yogyakarta</title>
+  <meta name="description" data-i18n-attr="content:meta.description" content="Power transmission asset reconciliation for the Special Region of Yogyakarta: OpenStreetMap data compared with simulated AI detections, built with ArcGIS Maps SDK for JavaScript and Calcite Design System." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23007ac2'/%3E%3C/svg%3E" />
 </head>
 <body>
   <calcite-shell id="shell">
     <calcite-navigation slot="header">
-      <calcite-navigation-logo slot="logo" icon="utility-network" heading="Rekon Aset GeoAI" description="D.I. Yogyakarta · jaringan transmisi OpenStreetMap vs deteksi AI"></calcite-navigation-logo>
+      <calcite-navigation-logo id="nav-logo" slot="logo" icon="utility-network" heading="GeoAI Asset Reconciliation" data-i18n-attr="description:nav.description"></calcite-navigation-logo>
       <div slot="content-end" class="nav-end">
-        <calcite-chip id="sim-chip" kind="neutral" appearance="outline-fill" icon="exclamation-mark-triangle" scale="s">Deteksi AI: simulasi</calcite-chip>
-        <calcite-action id="about-btn" text="Tentang data" icon="information" text-enabled></calcite-action>
+        <calcite-chip id="sim-chip" kind="neutral" appearance="outline-fill" icon="exclamation-mark-triangle" scale="s"></calcite-chip>
+        <calcite-action id="about-btn" icon="information" data-i18n-attr="text:nav.about" text-enabled></calcite-action>
+        <div class="lang-switch" role="group" aria-label="Bahasa / Language">
+          <button type="button" data-lang="id" lang="id" title="Bahasa Indonesia" aria-pressed="false">ID</button>
+          <button type="button" data-lang="en" lang="en" title="English" aria-pressed="true">EN</button>
+        </div>
       </div>
     </calcite-navigation>
 
     <calcite-shell-panel slot="panel-start" id="panel-start" width="m">
       <calcite-action-bar slot="action-bar" id="action-bar">
-        <calcite-action data-panel="ringkasan" text="Ringkasan" icon="dashboard" active></calcite-action>
-        <calcite-action data-panel="daftar" text="Daftar temuan" icon="list"></calcite-action>
-        <calcite-action data-panel="lapisan" text="Lapisan" icon="layers"></calcite-action>
-        <calcite-action data-panel="metode" text="Data & metode" icon="information"></calcite-action>
+        <calcite-action data-panel="ringkasan" data-i18n-attr="text:action.ringkasan" icon="dashboard" active></calcite-action>
+        <calcite-action data-panel="daftar" data-i18n-attr="text:action.daftar" icon="list"></calcite-action>
+        <calcite-action data-panel="lapisan" data-i18n-attr="text:action.lapisan" icon="layers"></calcite-action>
+        <calcite-action data-panel="metode" data-i18n-attr="text:action.metode" icon="information"></calcite-action>
       </calcite-action-bar>
 
-      <calcite-panel data-panel-id="ringkasan" heading="Ringkasan rekonsiliasi" description="Memuat data…">
-        <calcite-loader id="loader" label="Memuat data" scale="m"></calcite-loader>
+      <calcite-panel data-panel-id="ringkasan" data-i18n-attr="heading:ringkasan.heading;description:ringkasan.loading">
+        <calcite-loader id="loader" data-i18n-attr="label:ringkasan.loading" scale="m"></calcite-loader>
         <div id="ringkasan" class="pad" hidden>
           <div class="stats" id="stats"></div>
-          <calcite-block heading="Per jenis aset" open>
-            <calcite-table id="kelas-table" caption="Jumlah per jenis aset dan status" scale="s" striped></calcite-table>
+          <div class="bar" id="status-bar" role="img"></div>
+          <calcite-block data-i18n-attr="heading:ringkasan.perKelas" open>
+            <calcite-table id="kelas-table" data-i18n-attr="caption:ringkasan.tableCaption" scale="s" striped></calcite-table>
           </calcite-block>
-          <calcite-block heading="Dataset" open>
+          <calcite-block data-i18n-attr="heading:ringkasan.dataset" open>
             <dl class="meta" id="meta"></dl>
           </calcite-block>
         </div>
       </calcite-panel>
 
-      <calcite-panel data-panel-id="daftar" heading="Daftar temuan" description="Klik untuk melihat di peta" hidden>
+      <calcite-panel data-panel-id="daftar" data-i18n-attr="heading:daftar.heading" hidden>
         <div class="pad-sm">
-          <calcite-segmented-control id="status-filter" width="full" scale="s">
-            <calcite-segmented-control-item value="perlu" checked>Perlu dicek</calcite-segmented-control-item>
-            <calcite-segmented-control-item value="baru">Baru</calcite-segmented-control-item>
-            <calcite-segmented-control-item value="hilang">Hilang</calcite-segmented-control-item>
-            <calcite-segmented-control-item value="atribut_beda">Atribut</calcite-segmented-control-item>
+          <calcite-segmented-control id="status-filter" width="full" scale="s" data-i18n-attr="label:daftar.filterLabel">
+            <calcite-segmented-control-item value="perlu" data-i18n="daftar.filter.perlu" checked></calcite-segmented-control-item>
+            <calcite-segmented-control-item value="baru" data-i18n="daftar.filter.baru"></calcite-segmented-control-item>
+            <calcite-segmented-control-item value="hilang" data-i18n="daftar.filter.hilang"></calcite-segmented-control-item>
+            <calcite-segmented-control-item value="atribut_beda" data-i18n="daftar.filter.atribut_beda"></calcite-segmented-control-item>
           </calcite-segmented-control>
         </div>
-        <calcite-list id="daftar-list" label="Daftar temuan rekonsiliasi" filter-enabled filter-placeholder="Cari ID aset atau deteksi" selection-mode="single-persist" selection-appearance="highlight"></calcite-list>
-        <calcite-button id="more-btn" slot="footer" appearance="outline" width="full" icon-start="chevrons-down" hidden>Tampilkan lebih banyak</calcite-button>
+        <calcite-list id="daftar-list" data-i18n-attr="label:daftar.listLabel;filter-placeholder:daftar.search" filter-enabled selection-mode="single-persist" selection-appearance="highlight">
+          <div slot="filter-no-results" class="pad-sm small" data-i18n="daftar.empty"></div>
+        </calcite-list>
+        <calcite-button id="more-btn" slot="footer" appearance="outline" width="full" icon-start="chevrons-down" hidden></calcite-button>
       </calcite-panel>
 
-      <calcite-panel data-panel-id="lapisan" heading="Lapisan" hidden>
+      <calcite-panel data-panel-id="lapisan" data-i18n-attr="heading:lapisan.heading" hidden>
         <div class="pad layer-switches" id="layer-switches"></div>
       </calcite-panel>
 
-      <calcite-panel data-panel-id="metode" heading="Data & metode" hidden>
-        <div class="pad prose" id="metode">
+      <calcite-panel data-panel-id="metode" data-i18n-attr="heading:metode.heading" hidden>
+        <div class="pad prose">
           <calcite-notice open kind="warning" icon="exclamation-mark-triangle">
-            <div slot="title">Deteksi AI adalah simulasi</div>
-            <div slot="message">Belum ada citra atau foto survei berlabel yang publik untuk wilayah ini. Titik "deteksi" dibuat dari data OSM dengan aturan dan seed acak yang tetap, untuk memperagakan alur kerja. Status di peta <b>bukan</b> kondisi lapangan sebenarnya.</div>
+            <div slot="title" data-i18n="metode.simTitle"></div>
+            <div slot="message" data-i18n-html="metode.simBody"></div>
           </calcite-notice>
-          <h3>Sumber data</h3>
-          <p><b>Aset GIS & jaringan:</b> menara transmisi (<code>power=tower</code>), tiang (<code>power=pole</code>), trafo, gardu, dan jalur SUTT/SUTET dari <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> untuk wilayah administratif D.I. Yogyakarta, diambil lewat Overpass API dan diperbarui otomatis setiap minggu.</p><p>Di OSM, jaringan distribusi PLN (tiang dan trafo) di DIY hampir belum dipetakan, jadi demo ini berfokus pada jaringan <b>transmisi</b>. Kontribusi pemetaan di OSM akan langsung memperkaya data ini.</p>
-          <p><b>Deteksi lapangan:</b> simulasi. Sekitar 95% aset OSM "terdeteksi" dengan pergeseran posisi acak ±1–2 m, sebagian kecil sengaja tidak terdeteksi, sebagian kecil material dibaca berbeda, dan menara baru disisipkan di sepanjang jalur SUTT/SUTET pada titik yang jauh (≥ 150 m) dari menara yang ada.</p>
-          <h3>Aturan rekonsiliasi</h3>
+          <h3 data-i18n="metode.sumber"></h3>
+          <p data-i18n-html="metode.sumberAset"></p>
+          <p data-i18n-html="metode.sumberFokus"></p>
+          <p data-i18n-html="metode.sumberDeteksi"></p>
+          <h3 data-i18n="metode.aturan"></h3>
           <ul>
-            <li><b>Cocok</b>: deteksi dan aset GIS sejenis berjarak ≤ <span class="radius">5</span> m.</li>
-            <li><b>Atribut berbeda</b>: cocok secara posisi, tetapi material berbeda.</li>
-            <li><b>Baru</b>: deteksi tanpa aset GIS di dekatnya.</li>
-            <li><b>Tidak terlihat di foto</b>: aset GIS tanpa deteksi di dekatnya.</li>
+            <li data-i18n-html="metode.aturanCocok"></li>
+            <li data-i18n-html="metode.aturanAtribut"></li>
+            <li data-i18n-html="metode.aturanBaru"></li>
+            <li data-i18n-html="metode.aturanHilang"></li>
           </ul>
-          <p>Pasangan dipilih dari jarak terdekat, satu-satu. Logika yang sama dipakai di backend Laravel dengan PostGIS <code>ST_DWithin</code>.</p>
-          <h3>Unduh data</h3>
+          <p data-i18n-html="metode.aturanPasangan"></p>
+          <h3 data-i18n="metode.unduh"></h3>
           <ul class="downloads">
-            <li><a href="data/reconciliation.geojson" download>Hasil rekonsiliasi (GeoJSON)</a></li>
-            <li><a href="data/gis_assets.geojson" download>Aset GIS dari OSM (GeoJSON)</a></li>
-            <li><a href="data/network_lines.geojson" download>Jalur listrik dari OSM (GeoJSON)</a></li>
-            <li><a href="data/detections.geojson" download>Deteksi simulasi (GeoJSON)</a></li>
-            <li><a href="data/summary.json" download>Ringkasan (JSON)</a></li>
+            <li><a href="data/reconciliation.geojson" download data-i18n="metode.unduhRekon"></a></li>
+            <li><a href="data/gis_assets.geojson" download data-i18n="metode.unduhAset"></a></li>
+            <li><a href="data/network_lines.geojson" download data-i18n="metode.unduhJalur"></a></li>
+            <li><a href="data/detections.geojson" download data-i18n="metode.unduhDeteksi"></a></li>
+            <li><a href="data/summary.json" download data-i18n="metode.unduhRingkasan"></a></li>
           </ul>
-          <p class="small">Data jaringan © kontributor OpenStreetMap, lisensi <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL 1.0</a>. Kode sumber: <a id="repo-link" href="#" target="_blank" rel="noopener">GitHub</a>.</p>
+          <p class="small"><span data-i18n-html="metode.atribusi"></span> <a id="repo-link" href="#" target="_blank" rel="noopener" data-i18n="metode.kode"></a></p>
+          <calcite-button id="about-link" appearance="outline" kind="neutral" icon-start="information" width="full" data-i18n="about.heading"></calcite-button>
         </div>
       </calcite-panel>
     </calcite-shell-panel>
@@ -88,28 +97,30 @@
     <arcgis-map id="map" basemap="osm" center="110.42, -7.87" zoom="10">
       <arcgis-zoom slot="top-right"></arcgis-zoom>
       <arcgis-home slot="top-right"></arcgis-home>
-      <arcgis-expand slot="top-right" expand-tooltip="Legenda" expand-icon="legend">
+      <arcgis-expand slot="top-right" id="legend-expand" expand-icon="legend">
         <arcgis-legend id="legend"></arcgis-legend>
       </arcgis-expand>
       <arcgis-scale-bar slot="bottom-right" unit="metric"></arcgis-scale-bar>
     </arcgis-map>
 
     <calcite-shell-panel slot="panel-end" id="panel-end" width="m" collapsed>
-      <calcite-panel id="detail-panel" heading="Detail temuan" closable>
+      <calcite-panel id="detail-panel" data-i18n-attr="heading:detail.heading" closable>
         <div class="pad" id="detail"></div>
-        <div slot="footer" class="detail-actions">
-          <calcite-button id="approve-btn" kind="brand" icon-start="check" disabled>Setujui</calcite-button>
-          <calcite-button id="reject-btn" kind="neutral" appearance="outline" icon-start="x" disabled>Tolak</calcite-button>
-          <calcite-tooltip reference-element="approve-btn">Review butuh backend Laravel (lihat README). Demo publik hanya baca.</calcite-tooltip>
+        <div slot="footer" class="detail-footer">
+          <p class="small" id="readonly-note" data-i18n="detail.readonly"></p>
+          <div class="detail-actions">
+            <calcite-button kind="brand" icon-start="check" aria-describedby="readonly-note" disabled data-i18n="detail.approve"></calcite-button>
+            <calcite-button kind="neutral" appearance="outline" icon-start="x" aria-describedby="readonly-note" disabled data-i18n="detail.reject"></calcite-button>
+          </div>
         </div>
       </calcite-panel>
     </calcite-shell-panel>
 
-    <calcite-dialog id="about-dialog" heading="Tentang proyek ini" modal width-scale="m">
-      <p>Prototipe <b>rekonsiliasi aset jaringan listrik</b> dengan GeoAI: hasil deteksi menara, tiang, dan trafo dari citra atau foto survei dibandingkan dengan data GIS jaringan untuk menemukan aset yang belum terdata, hilang, atau atributnya salah.</p>
-      <p>Di demo publik ini data GIS berasal dari OpenStreetMap, dan <b>deteksi AI masih simulasi</b>. Pipeline model deteksi untuk foto sungguhan dan backend Laravel + PostGIS ada di repositori.</p>
-      <p class="small">Bukan produk resmi Esri atau PLN. Dibangun dengan ArcGIS Maps SDK for JavaScript dan Calcite Design System.</p>
-      <calcite-button slot="footer-end" id="about-close">Tutup</calcite-button>
+    <calcite-dialog slot="dialogs" id="about-dialog" data-i18n-attr="heading:about.heading" modal width-scale="m">
+      <p data-i18n-html="about.p1"></p>
+      <p data-i18n-html="about.p2"></p>
+      <p class="small" data-i18n="about.p3"></p>
+      <calcite-button slot="footer-end" id="about-close" data-i18n="about.close"></calcite-button>
     </calcite-dialog>
   </calcite-shell>
   <script type="module" src="/src/main.js"></script>

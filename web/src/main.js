@@ -11,27 +11,32 @@ import "@arcgis/map-components/components/arcgis-legend";
 import "@arcgis/map-components/components/arcgis-scale-bar";
 
 import esriConfig from "@arcgis/core/config.js";
+import { setLocale } from "@arcgis/core/intl.js";
 import GeoJSONLayer from "@arcgis/core/layers/GeoJSONLayer.js";
 
-// Aset (ikon, worker, terjemahan) dimuat dari CDN js.arcgis.com (default resmi Esri).
+import { t, lang, locale, setLang, initialLang, onLangChange, translateDom, domVars } from "./i18n.js";
+
+// Aset Calcite (ikon, terjemahan internal) dimuat dari CDN js.arcgis.com, default resmi Esri.
 defineCustomElements();
 
-// Kunci API ArcGIS opsional (untuk basemap Esri). Tanpa kunci, peta memakai basemap OSM.
+// Kunci API opsional untuk basemap Esri. Tanpa kunci, peta memakai basemap OSM.
 const API_KEY = import.meta.env.VITE_ARCGIS_API_KEY;
 if (API_KEY) esriConfig.apiKey = API_KEY;
-const REPO_URL = import.meta.env.VITE_REPO_URL || "https://github.com";
+const REPO_URL = import.meta.env.VITE_REPO_URL || "https://github.com/knlathifah/utility-network";
 
 const DATA = "./data/";
-const STATUS = {
-  cocok: { label: "Cocok", color: [53, 172, 70], short: "Cocok", stat: "Cocok" },
-  baru: { label: "Baru, belum di GIS", color: [248, 153, 39], short: "Baru", stat: "Baru" },
-  hilang: { label: "Tidak terlihat di foto", color: [216, 48, 32], short: "Hilang", stat: "Hilang" },
-  atribut_beda: { label: "Atribut berbeda", color: [0, 122, 194], short: "Atribut", stat: "Atribut beda" },
+const STATUS_COLOR = {
+  cocok: [53, 172, 70],
+  baru: [248, 153, 39],
+  hilang: [216, 48, 32],
+  atribut_beda: [0, 122, 194],
 };
-const KELAS = { tiang: "Tiang", menara: "Menara", trafo: "Trafo", gardu: "Gardu" };
-const MATERIAL = { concrete: "Beton", steel: "Besi/baja", wood: "Kayu" };
-const fmt = new Intl.NumberFormat("id-ID");
+const STATUS_KEYS = Object.keys(STATUS_COLOR);
+const STATUS_ORDER = { baru: 0, hilang: 1, atribut_beda: 2, cocok: 3 };
 const PAGE = 150;
+const MOBILE = window.matchMedia("(max-width: 720px)");
+// Di tablet dua panel samping sekaligus membuat peta terlalu sempit, jadi hanya satu yang dibuka.
+const NARROW = window.matchMedia("(max-width: 1100px)");
 
 const $ = (sel) => document.querySelector(sel);
 const el = (tag, attrs = {}, ...children) => {
@@ -46,97 +51,188 @@ const el = (tag, attrs = {}, ...children) => {
   return n;
 };
 
+const statusLabel = (s) => t(`status.${s}`);
+const regionLabel = (r) => (r ? t(`region.${r}`).replace(/^region\./, "") : "–");
+const statusShort = (s) => t(`statusShort.${s}`);
+const kelasLabel = (k) => (k ? t(`kelas.${k}`) : "–").replace(/^kelas\./, "");
+const materialLabel = (m) => (m ? t(`material.${m}`).replace(/^material\./, "") : null);
+const num = (n) => new Intl.NumberFormat(locale()).format(n);
+const pctValue = (n, total) => (total ? (n / total) * 100 : 0);
+const pct = (n, total) => (total ? `${pctValue(n, total).toLocaleString(locale(), { maximumFractionDigits: 1 })}%` : "–");
+const confidence = (c) => `${Math.round(c * 100)}%`;
+
+const shell = {
+  start: $("#panel-start"),
+  end: $("#panel-end"),
+  actionBar: $("#action-bar"),
+  detailPanel: $("#detail-panel"),
+};
 $("#repo-link").href = REPO_URL;
 
-// ---------- Panel navigasi (pola Calcite: action bar + panel) ----------
-const actions = document.querySelectorAll("#action-bar calcite-action");
-function openPanel(name) {
+// Navigasi panel: action bar + panel, pola standar Calcite. Di layar sempit panel pindah ke bawah peta.
+const actions = shell.actionBar.querySelectorAll("calcite-action");
+let activePanel = "ringkasan";
+
+function openPanel(name, { expand = true } = {}) {
+  if (name !== "detail") activePanel = name;
   actions.forEach((a) => (a.active = a.dataset.panel === name));
-  document.querySelectorAll("[data-panel-id]").forEach((p) => (p.hidden = p.dataset.panelId !== name));
-  $("#panel-start").collapsed = false;
+  shell.start.querySelectorAll("[data-panel-id]").forEach((p) => (p.hidden = p.dataset.panelId !== name));
+  if (!expand) return;
+  shell.start.collapsed = false;
+  if (!MOBILE.matches && NARROW.matches) shell.end.collapsed = true;
 }
+
 actions.forEach((a) =>
   a.addEventListener("click", () => {
-    const already = a.active && !$("#panel-start").collapsed;
-    if (already) $("#panel-start").collapsed = true;
+    if (a.active && !shell.start.collapsed) shell.start.collapsed = true;
     else openPanel(a.dataset.panel);
   }),
 );
-if (window.matchMedia("(max-width: 720px)").matches) $("#panel-start").collapsed = true;
-$("#about-btn").addEventListener("click", () => ($("#about-dialog").open = true));
-$("#about-close").addEventListener("click", () => ($("#about-dialog").open = false));
-$("#detail-panel").addEventListener("calcitePanelClose", () => {
-  $("#panel-end").collapsed = true;
-  $("#detail-panel").closed = false;
+
+function applyLayout() {
+  const mobile = MOBILE.matches;
+  shell.start.slot = mobile ? "panel-bottom" : "panel-start";
+  shell.start.layout = mobile ? "horizontal" : "vertical";
+  shell.actionBar.layout = mobile ? "horizontal" : "vertical";
+  shell.actionBar.expandDisabled = mobile;
+  $("#status-filter").scale = mobile ? "m" : "s";
+
+  // Di ponsel detail tampil di panel bawah yang sama, supaya peta tidak tertutup dua panel.
+  const detailOpen = mobile ? !shell.end.collapsed : shell.detailPanel.dataset.panelId === "detail" && !shell.detailPanel.hidden;
+  if (mobile) {
+    shell.detailPanel.dataset.panelId = "detail";
+    shell.start.append(shell.detailPanel);
+    shell.end.collapsed = true;
+    openPanel(detailOpen ? "detail" : activePanel, { expand: false });
+  } else {
+    delete shell.detailPanel.dataset.panelId;
+    shell.detailPanel.hidden = false;
+    shell.end.append(shell.detailPanel);
+    shell.end.collapsed = !detailOpen;
+    openPanel(activePanel, { expand: false });
+  }
+  applyHeaderText();
+}
+
+function showDetail() {
+  if (MOBILE.matches) return openPanel("detail");
+  shell.end.collapsed = false;
+  if (NARROW.matches) shell.start.collapsed = true;
+}
+
+function closeDetail() {
+  selected = null;
+  renderDetail();
   clearHighlight();
+  $("#daftar-list").querySelectorAll("calcite-list-item[selected]").forEach((i) => (i.selected = false));
+  if (MOBILE.matches) openPanel(activePanel);
+  else shell.end.collapsed = true;
+}
+
+shell.detailPanel.addEventListener("calcitePanelClose", () => {
+  shell.detailPanel.closed = false;
+  closeDetail();
 });
 
-// ---------- Simbol ----------
+const openAbout = () => ($("#about-dialog").open = true);
+$("#about-btn").addEventListener("click", openAbout);
+$("#about-link").addEventListener("click", openAbout);
+$("#about-close").addEventListener("click", () => ($("#about-dialog").open = false));
+
+// Simbol dan teks lapisan. Teks legenda dan popup dibangun ulang saat bahasa berganti.
 const marker = (style, color, size, outline = [255, 255, 255, 1], width = 1) => ({
   type: "simple-marker", style, color, size, outline: { color: outline, width },
 });
-const rekonRenderer = {
-  type: "unique-value",
-  field: "status",
-  legendOptions: { title: "Status rekonsiliasi" },
-  uniqueValueInfos: [
-    { value: "cocok", label: STATUS.cocok.label, symbol: marker("circle", [...STATUS.cocok.color, 0.9], 6, [255, 255, 255, 0.9], 0.75) },
-    { value: "atribut_beda", label: STATUS.atribut_beda.label, symbol: marker("square", STATUS.atribut_beda.color, 9) },
-    { value: "hilang", label: STATUS.hilang.label, symbol: marker("circle", [255, 255, 255, 0.9], 9, STATUS.hilang.color, 2.5) },
-    { value: "baru", label: STATUS.baru.label, symbol: marker("diamond", STATUS.baru.color, 11) },
-  ],
-  orderByClassesEnabled: true,
-};
+const NAVY = [21, 54, 99];
+
+// Isi popup dibangun dengan DOM (bukan template string) supaya nilai kode dari data ikut diterjemahkan.
+function popupRows(attrs, rows) {
+  // Popup dirender di shadow DOM, jadi gaya ditulis inline, bukan lewat style.css.
+  const dl = el("dl", { style: "display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0" });
+  for (const [label, field, format] of rows) {
+    const raw = attrs[field];
+    const value = raw == null || raw === "" ? "–" : String(format ? format(raw) ?? raw : raw);
+    dl.append(
+      el("dt", { text: t(label), style: "color:var(--calcite-color-text-2)" }),
+      el("dd", { text: value, style: "margin:0;overflow-wrap:anywhere" }),
+    );
+  }
+  return dl;
+}
+const PURPLE = [120, 60, 200, 0.9];
 
 const layers = {
-  boundary: new GeoJSONLayer({
-    url: DATA + "boundary.geojson", title: "Batas D.I. Yogyakarta", legendEnabled: false,
-    renderer: { type: "simple", symbol: { type: "simple-fill", color: [0, 0, 0, 0], outline: { color: [50, 50, 50, 0.8], width: 1.5, style: "dash" } } },
-    popupEnabled: false,
-  }),
-  lines: new GeoJSONLayer({
-    url: DATA + "network_lines.geojson", title: "Jalur listrik (OSM)",
-    renderer: {
-      type: "unique-value", field: "power", defaultLabel: "Lainnya",
-      defaultSymbol: { type: "simple-line", color: [21, 54, 99, 0.85], width: 1.25 },
-      uniqueValueInfos: [
-        { value: "line", label: "SUTT/SUTET (transmisi)", symbol: { type: "simple-line", color: [21, 54, 99, 0.95], width: 2 } },
-        { value: "minor_line", label: "Jaringan distribusi", symbol: { type: "simple-line", color: [21, 54, 99, 0.8], width: 1.25 } },
-        { value: "cable", label: "Kabel", symbol: { type: "simple-line", color: [21, 54, 99, 0.8], width: 1.25, style: "dash" } },
-      ],
-    },
-    popupTemplate: { title: "{jenis}", content: "ID: {line_id}<br>Nama: {name}<br>Tegangan (V): {voltage}<br>Operator: {operator}" },
-  }),
-  gis: new GeoJSONLayer({
-    url: DATA + "gis_assets.geojson", title: "Aset GIS (OSM)", visible: false, minScale: 150000,
-    renderer: { type: "simple", symbol: marker("circle", [70, 70, 70, 0.8], 4, [255, 255, 255, 0.8], 0.5), label: "Aset dari OSM" },
-    popupTemplate: { title: "{kelas} {asset_id}", content: "Material: {material}<br>Operator: {operator}<br>Ref: {ref}" },
-  }),
-  detections: new GeoJSONLayer({
-    url: DATA + "detections.geojson", title: "Deteksi AI (simulasi)", visible: false, minScale: 150000,
-    renderer: { type: "simple", symbol: marker("x", [120, 60, 200, 0.9], 6, [120, 60, 200, 0.9], 1.5), label: "Titik deteksi simulasi" },
-    popupTemplate: { title: "Deteksi {detection_id} (simulasi)", content: "Kelas: {kelas}<br>Keyakinan: {confidence}<br>Foto: {foto}" },
-  }),
-  rekon: new GeoJSONLayer({
-    url: DATA + "reconciliation.geojson", title: "Hasil rekonsiliasi",
-    renderer: rekonRenderer, popupEnabled: false, outFields: ["*"],
-  }),
+  boundary: new GeoJSONLayer({ url: DATA + "boundary.geojson", legendEnabled: false, popupEnabled: false }),
+  lines: new GeoJSONLayer({ url: DATA + "network_lines.geojson" }),
+  gis: new GeoJSONLayer({ url: DATA + "gis_assets.geojson", visible: false, minScale: 150000 }),
+  detections: new GeoJSONLayer({ url: DATA + "detections.geojson", visible: false, minScale: 150000 }),
+  rekon: new GeoJSONLayer({ url: DATA + "reconciliation.geojson", popupEnabled: false, outFields: ["*"] }),
 };
 
-const LAYER_SWITCHES = [
-  ["rekon", "Hasil rekonsiliasi"],
-  ["lines", "Jalur listrik (OSM)"],
-  ["gis", "Aset GIS (OSM)"],
-  ["detections", "Deteksi AI (simulasi)"],
-  ["boundary", "Batas kota"],
-];
-for (const [key, label] of LAYER_SWITCHES) {
-  const sw = el("calcite-switch", { checked: layers[key].visible });
-  sw.addEventListener("calciteSwitchChange", () => (layers[key].visible = sw.checked));
-  $("#layer-switches").append(el("calcite-label", { layout: "inline-space-between" }, label, sw));
+function applyLayerText() {
+  layers.boundary.title = t("layer.boundary");
+  layers.boundary.renderer = {
+    type: "simple",
+    symbol: { type: "simple-fill", color: [0, 0, 0, 0], outline: { color: [50, 50, 50, 0.8], width: 1.5, style: "dash" } },
+  };
+
+  layers.lines.title = t("layer.lines");
+  layers.lines.renderer = {
+    type: "unique-value", field: "power", defaultLabel: t("line.other"),
+    defaultSymbol: { type: "simple-line", color: [...NAVY, 0.85], width: 1.25 },
+    uniqueValueInfos: [
+      { value: "line", label: t("line.line"), symbol: { type: "simple-line", color: [...NAVY, 0.95], width: 2 } },
+      { value: "minor_line", label: t("line.minor_line"), symbol: { type: "simple-line", color: [...NAVY, 0.8], width: 1.25 } },
+      { value: "cable", label: t("line.cable"), symbol: { type: "simple-line", color: [...NAVY, 0.8], width: 1.25, style: "dash" } },
+    ],
+  };
+  layers.lines.popupTemplate = {
+    title: ({ graphic: g }) => t(`line.${g.attributes.power}`).replace(/^line\./, t("line.other")),
+    content: ({ graphic: g }) => popupRows(g.attributes, [
+      ["popup.id", "line_id"], ["popup.name", "name"], ["popup.voltage", "voltage"], ["popup.operator", "operator"]]),
+  };
+
+  layers.gis.title = t("layer.gis");
+  layers.gis.renderer = { type: "simple", symbol: marker("circle", [70, 70, 70, 0.8], 4, [255, 255, 255, 0.8], 0.5), label: t("layer.gisLegend") };
+  layers.gis.popupTemplate = {
+    title: ({ graphic: g }) => `${kelasLabel(g.attributes.kelas)} ${g.attributes.asset_id}`,
+    content: ({ graphic: g }) => popupRows(g.attributes, [
+      ["popup.material", "material", materialLabel], ["popup.operator", "operator"], ["popup.ref", "ref"]]),
+  };
+
+  layers.detections.title = t("layer.detections");
+  layers.detections.renderer = { type: "simple", symbol: marker("x", PURPLE, 6, PURPLE, 1.5), label: t("layer.detectionsLegend") };
+  layers.detections.popupTemplate = {
+    title: ({ graphic: g }) => t("popup.detTitle", { id: g.attributes.detection_id }),
+    content: ({ graphic: g }) => popupRows(g.attributes, [
+      ["popup.kelas", "kelas", kelasLabel], ["popup.confidence", "confidence", confidence], ["popup.foto", "foto"]]),
+  };
+
+  layers.rekon.title = t("layer.rekon");
+  layers.rekon.renderer = {
+    type: "unique-value",
+    field: "status",
+    legendOptions: { title: t("layer.rekonLegend") },
+    uniqueValueInfos: [
+      { value: "cocok", label: statusLabel("cocok"), symbol: marker("circle", [...STATUS_COLOR.cocok, 0.9], 6, [255, 255, 255, 0.9], 0.75) },
+      { value: "atribut_beda", label: statusLabel("atribut_beda"), symbol: marker("square", STATUS_COLOR.atribut_beda, 9) },
+      { value: "hilang", label: statusLabel("hilang"), symbol: marker("circle", [255, 255, 255, 0.9], 9, STATUS_COLOR.hilang, 2.5) },
+      { value: "baru", label: statusLabel("baru"), symbol: marker("diamond", STATUS_COLOR.baru, 11) },
+    ],
+    orderByClassesEnabled: true,
+  };
 }
 
-// ---------- Peta ----------
+const LAYER_SWITCHES = ["rekon", "lines", "gis", "detections", "boundary"];
+const switchLabels = {};
+for (const key of LAYER_SWITCHES) {
+  const sw = el("calcite-switch", { checked: layers[key].visible });
+  sw.addEventListener("calciteSwitchChange", () => (layers[key].visible = sw.checked));
+  switchLabels[key] = el("span");
+  $("#layer-switches").append(el("calcite-label", { layout: "inline-space-between" }, switchLabels[key], sw));
+}
+
+// Peta
 const mapEl = $("#map");
 if (API_KEY) mapEl.basemap = "arcgis/light-gray";
 let rekonView = null;
@@ -147,35 +243,35 @@ function clearHighlight() {
   highlight = null;
 }
 
+
 mapEl.addEventListener("arcgisViewReadyChange", async () => {
   if (!mapEl.ready) return;
   mapEl.map.addMany([layers.boundary, layers.lines, layers.gis, layers.detections, layers.rekon]);
   rekonView = await mapEl.whenLayerView(layers.rekon);
   try {
-    const ext = await layers.boundary.queryExtent();
-    if (ext.extent) {
-      await mapEl.goTo(ext.extent.expand(1.05), { animate: false });
-      const home = document.querySelector("arcgis-home");
+    const { extent } = await layers.boundary.queryExtent();
+    if (extent) {
+      await mapEl.goTo(extent.expand(1.05), { animate: false });
+      const home = $("arcgis-home");
       if (home) home.viewpoint = mapEl.viewpoint.clone();
     }
-  } catch { /* batas kota opsional */ }
+  } catch { /* batas wilayah opsional; peta tetap di posisi awal */ }
 });
 
 mapEl.addEventListener("arcgisViewClick", async (event) => {
   const res = await mapEl.hitTest(event.detail, { include: [layers.rekon] });
   const hit = res.results.find((r) => r.graphic?.layer === layers.rekon);
-  if (hit) {
-    const id = hit.graphic.attributes.rekon_id;
-    const f = byId.get(id);
-    if (f) select(f, false);
-  }
+  const f = hit && byId.get(hit.graphic.attributes.rekon_id);
+  if (f) select(f, false);
 });
 
-// ---------- Data ----------
+// Data
+let summary = null;
 let rekonFeatures = [];
 const byId = new Map();
 let listFilter = "perlu";
 let shown = 0;
+let selected = null;
 
 async function loadJSON(name) {
   const r = await fetch(DATA + name, { cache: "no-cache" });
@@ -183,64 +279,76 @@ async function loadJSON(name) {
   return r.json();
 }
 
-function pct(n, total) {
-  return total ? `${((n / total) * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%` : "–";
-}
-
-function renderSummary(summary) {
+function renderSummary() {
+  if (!summary) return;
   const s = summary.status;
   const total = summary.total;
-  $("#stats").replaceChildren(
-    ...Object.entries(STATUS).map(([key, info]) =>
-      el("button", { class: "stat", type: "button", onclick: () => { setFilter(key === "cocok" ? "perlu" : key); openPanel("daftar"); } },
-        el("span", { class: "label" }, el("span", { class: `swatch ${key}` }), info.stat),
-        el("span", { class: "value", text: fmt.format(s[key] ?? 0) }),
-        el("span", { class: "pct", text: `${pct(s[key] ?? 0, total)} · ${info.label.toLowerCase()}` }),
-      ),
-    ),
-  );
-  const bar = el("div", { class: "bar", role: "img", "aria-label": "Proporsi status" },
-    ...Object.entries(STATUS).map(([k, info]) => el("span", { style: `width:${pct(s[k] ?? 0, total).replace(",", ".")};background:rgb(${info.color})` })));
-  $("#stats").after(bar);
 
-  const table = $("#kelas-table");
-  table.replaceChildren(
+  // Kartu "Cocok" bukan tombol: daftar temuan hanya memuat status yang perlu dicek.
+  $("#stats").replaceChildren(
+    ...STATUS_KEYS.map((key) => {
+      const body = [
+        el("span", { class: "label" }, el("span", { class: `swatch ${key}`, "aria-hidden": "true" }), statusShort(key)),
+        el("span", { class: "value", text: num(s[key] ?? 0) }),
+        el("span", { class: "pct", text: t("ringkasan.ofTotal", { pct: pct(s[key] ?? 0, total) }) }),
+      ];
+      return key === "cocok"
+        ? el("div", { class: "stat" }, ...body)
+        : el("button", {
+          class: "stat stat-link", type: "button",
+          "aria-label": `${t("ringkasan.openList", { status: statusLabel(key).toLowerCase() })}: ${num(s[key] ?? 0)}`,
+          onclick: () => { setFilter(key); openPanel("daftar"); },
+        }, ...body);
+    }),
+  );
+
+  const bar = $("#status-bar");
+  bar.setAttribute("aria-label", t("ringkasan.barLabel", {
+    rincian: STATUS_KEYS.map((k) => `${statusShort(k)} ${pct(s[k] ?? 0, total)}`).join(", "),
+  }));
+  bar.replaceChildren(...STATUS_KEYS.map((k) =>
+    el("span", { style: `width:${pctValue(s[k] ?? 0, total)}%;background:rgb(${STATUS_COLOR[k]})` })));
+
+  $("#kelas-table").replaceChildren(
     el("calcite-table-row", { slot: "table-header" },
-      el("calcite-table-header", { heading: "Jenis" }),
-      ...Object.values(STATUS).map((i) => el("calcite-table-header", { heading: i.short, alignment: "end" }))),
+      el("calcite-table-header", { heading: t("ringkasan.tableJenis") }),
+      ...STATUS_KEYS.map((k) => el("calcite-table-header", { heading: statusShort(k), alignment: "end" }))),
     ...Object.entries(summary.per_kelas)
       .filter(([, v]) => Object.values(v).some((n) => n > 0))
       .map(([k, v]) => el("calcite-table-row", {},
-        el("calcite-table-cell", { text: KELAS[k] ?? k }),
-        ...Object.keys(STATUS).map((st) => el("calcite-table-cell", { alignment: "end", text: fmt.format(v[st] ?? 0) })))),
+        el("calcite-table-cell", { text: kelasLabel(k) }),
+        ...STATUS_KEYS.map((st) => el("calcite-table-cell", { alignment: "end", text: num(v[st] ?? 0) })))),
   );
 
-  const dibuat = new Date(summary.dibuat).toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short" });
-  const snap = summary.osm_snapshot ? new Date(summary.osm_snapshot).toLocaleDateString("id-ID", { dateStyle: "long" }) : "–";
-  const aset = Object.entries(summary.jumlah_aset_gis).map(([k, n]) => `${fmt.format(n)} ${(KELAS[k] ?? k).toLowerCase()}`).join(", ");
+  const dibuat = new Date(summary.dibuat).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" });
+  const snap = summary.osm_snapshot ? new Date(summary.osm_snapshot).toLocaleDateString(locale(), { dateStyle: "long" }) : "–";
+  const aset = Object.entries(summary.jumlah_aset_gis)
+    .map(([k, n]) => t(`kelasN.${k}`, { n: num(n) }).replace(/^kelasN\./, `${num(n)} `))
+    .join(", ");
   const rows = [
-    ["Wilayah", summary.wilayah],
-    ["Aset GIS (OSM)", aset],
-    ["Segmen jalur", fmt.format(summary.jumlah_jaringan)],
-    ["Deteksi (simulasi)", fmt.format(summary.jumlah_deteksi)],
-    ["Radius cocok", `${summary.radius_m} m`],
-    ["Data OSM per", snap],
-    ["Diproses", dibuat],
+    ["meta.wilayah", regionLabel(summary.wilayah)],
+    ["meta.aset", aset],
+    ["meta.segmen", num(summary.jumlah_jaringan)],
+    ["meta.deteksi", num(summary.jumlah_deteksi)],
+    ["meta.radius", `${num(summary.radius_m)} m`],
+    ["meta.snapshot", snap],
+    ["meta.diproses", dibuat],
   ];
-  $("#meta").replaceChildren(...rows.flatMap(([a, b]) => [el("dt", { text: a }), el("dd", { text: b })]));
-  document.querySelectorAll(".radius").forEach((n) => (n.textContent = summary.radius_m));
-  const panel = document.querySelector('[data-panel-id="ringkasan"]');
-  panel.description = `${summary.wilayah} · data OSM per ${snap}`;
+  $("#meta").replaceChildren(...rows.flatMap(([a, b]) => [el("dt", { text: t(a) }), el("dd", { text: b })]));
+  $('[data-panel-id="ringkasan"]').description = t("ringkasan.desc", { wilayah: regionLabel(summary.wilayah), tanggal: snap });
 }
 
 function itemLabel(p) {
-  return `${KELAS[p.kelas] ?? p.kelas} · ${p.asset_id ?? p.detection_id}`;
+  return `${kelasLabel(p.kelas)} · ${p.asset_id ?? p.detection_id}`;
 }
+
 function itemDesc(p) {
-  if (p.status === "baru") return `${STATUS.baru.label} · keyakinan ${Math.round(p.confidence * 100)}%`;
-  if (p.status === "hilang") return `${STATUS.hilang.label}`;
-  if (p.status === "atribut_beda") return `Material GIS ${MATERIAL[p.material_gis] ?? p.material_gis}, foto ${MATERIAL[p.material_deteksi] ?? p.material_deteksi}`;
-  return `${STATUS.cocok.label} · selisih ${p.jarak_m} m`;
+  if (p.status === "baru") return t("item.baru", { status: statusLabel("baru"), pct: confidence(p.confidence) });
+  if (p.status === "hilang") return statusLabel("hilang");
+  if (p.status === "atribut_beda") {
+    return t("item.atribut", { gis: materialLabel(p.material_gis) ?? "–", foto: materialLabel(p.material_deteksi) ?? "–" });
+  }
+  return t("item.cocok", { status: statusLabel("cocok"), m: p.jarak_m });
 }
 
 function filtered() {
@@ -250,40 +358,78 @@ function filtered() {
   });
 }
 
-function renderList(reset = true) {
+// Saat bahasa berganti atau filter diganti, daftar digambar ulang; append menambah satu halaman.
+function renderList({ append = false } = {}) {
   const list = $("#daftar-list");
   const items = filtered();
-  if (reset) { list.replaceChildren(); shown = 0; }
-  const next = items.slice(shown, shown + PAGE);
-  for (const f of next) {
+  const start = append ? shown : 0;
+  const end = append ? shown + PAGE : Math.max(shown, PAGE);
+  if (!append) list.querySelectorAll("calcite-list-item, .list-empty").forEach((n) => n.remove());
+  for (const f of items.slice(start, end)) {
     const p = f.properties;
     list.append(el("calcite-list-item", {
       label: itemLabel(p), description: itemDesc(p), value: p.rekon_id,
+      selected: selected?.properties.rekon_id === p.rekon_id,
       onclick: () => select(f, true),
     }, el("span", { slot: "content-start", class: `swatch ${p.status}`, "aria-hidden": "true" })));
   }
-  shown += next.length;
-  $("#more-btn").hidden = shown >= items.length;
-  $("#more-btn").textContent = `Tampilkan lebih banyak (${fmt.format(items.length - shown)} lagi)`;
-  document.querySelector('[data-panel-id="daftar"]').description = `${fmt.format(items.length)} temuan · klik untuk melihat di peta`;
+  shown = Math.min(end, items.length);
+  if (!items.length) list.append(el("p", { class: "list-empty pad small", text: t("daftar.empty") }));
+
+  const more = $("#more-btn");
+  more.hidden = shown >= items.length;
+  more.textContent = t("daftar.more", { n: num(Math.min(PAGE, items.length - shown)) });
+  $('[data-panel-id="daftar"]').description = t("daftar.desc", { n: num(items.length) });
 }
-$("#more-btn").addEventListener("click", () => renderList(false));
+$("#more-btn").addEventListener("click", () => renderList({ append: true }));
 
 function setFilter(value) {
   listFilter = value;
-  const sc = $("#status-filter");
-  sc.querySelectorAll("calcite-segmented-control-item").forEach((i) => (i.checked = i.value === value));
+  $("#status-filter").querySelectorAll("calcite-segmented-control-item").forEach((i) => (i.checked = i.value === value));
+  shown = 0;
   renderList();
 }
 $("#status-filter").addEventListener("calciteSegmentedControlChange", (e) => setFilter(e.target.value));
 
 function osmLink(osmId) {
-  if (!osmId) return null;
-  const type = { n: "node", w: "way", r: "relation" }[osmId[0]];
-  return `https://www.openstreetmap.org/${type}/${osmId.slice(1)}`;
+  const type = osmId && { n: "node", w: "way", r: "relation" }[osmId[0]];
+  return type ? `https://www.openstreetmap.org/${type}/${osmId.slice(1)}` : null;
+}
+
+function renderDetail() {
+  if (!selected) {
+    $("#detail").replaceChildren(el("p", { class: "detail-empty", text: t("detail.empty") }));
+    shell.detailPanel.heading = t("detail.heading");
+    return;
+  }
+  const f = selected;
+  const p = f.properties;
+  const rows = [
+    ["detail.jenis", kelasLabel(p.kelas)],
+    ["detail.assetId", p.asset_id ?? t("detail.assetNone")],
+    ["detail.detId", p.detection_id ?? t("detail.detNone")],
+    ["detail.confidence", p.confidence != null ? confidence(p.confidence) : "–"],
+    ["detail.jarak", p.jarak_m != null ? `${p.jarak_m} m` : "–"],
+    ["detail.materialGis", materialLabel(p.material_gis) ?? t("detail.materialNone")],
+    ["detail.materialFoto", materialLabel(p.material_deteksi) ?? "–"],
+    ["detail.foto", p.foto ?? "–"],
+    ["detail.koordinat", f.geometry.coordinates.map((c) => c.toFixed(6)).join(", ")],
+  ];
+  const link = osmLink(p.osm_id);
+  $("#detail").replaceChildren(...[
+    el("calcite-chip", { scale: "s", appearance: "outline-fill", kind: "neutral", label: statusLabel(p.status) },
+      el("span", { slot: "image", class: `swatch ${p.status}`, style: "margin:3px", "aria-hidden": "true" }), statusLabel(p.status)),
+    el("dl", { class: "detail-grid" }, ...rows.flatMap(([a, b]) => [el("dt", { text: t(a) }), el("dd", { text: b })])),
+    el("calcite-notice", { open: true, kind: p.status === "cocok" ? "success" : "info", scale: "s", width: "full" },
+      el("div", { slot: "message", text: t(`detail.next.${p.status}`) })),
+    p.simulated ? el("p", { class: "small", text: t("detail.simulated") }) : null,
+    link ? el("calcite-link", { href: link, target: "_blank", rel: "noopener", "icon-end": "launch", class: "osm-link" }, t("detail.osm")) : null,
+  ].filter(Boolean));
+  shell.detailPanel.heading = itemLabel(p);
 }
 
 async function select(f, zoom) {
+  selected = f;
   const p = f.properties;
   clearHighlight();
   if (rekonView) {
@@ -294,61 +440,73 @@ async function select(f, zoom) {
   }
   if (zoom) {
     const [lon, lat] = f.geometry.coordinates;
-    mapEl.goTo({ center: [lon, lat], zoom: Math.max(mapEl.zoom, 17) });
+    mapEl.goTo({ center: [lon, lat], zoom: Math.max(mapEl.zoom, 17) }).catch(() => {});
   }
-  const info = STATUS[p.status];
-  const rows = [
-    ["Jenis aset", KELAS[p.kelas] ?? p.kelas],
-    ["ID aset GIS", p.asset_id ?? "— (belum ada di GIS)"],
-    ["ID deteksi", p.detection_id ?? "— (tidak terdeteksi)"],
-    ["Keyakinan model", p.confidence != null ? `${Math.round(p.confidence * 100)}%` : "–"],
-    ["Selisih posisi", p.jarak_m != null ? `${p.jarak_m} m` : "–"],
-    ["Material (GIS)", MATERIAL[p.material_gis] ?? p.material_gis ?? "tidak tercatat"],
-    ["Material (foto)", MATERIAL[p.material_deteksi] ?? p.material_deteksi ?? "–"],
-    ["Foto", p.foto ?? "–"],
-    ["Koordinat", f.geometry.coordinates.map((c) => c.toFixed(6)).join(", ")],
-  ];
-  const next = {
-    baru: "Usulan: tambahkan aset ke Utility Network setelah dicek petugas.",
-    hilang: "Usulan: kirim tim survei untuk memastikan aset masih ada.",
-    atribut_beda: "Usulan: perbarui atribut material di GIS setelah dicek.",
-    cocok: "Tidak perlu tindakan.",
-  }[p.status];
-  const link = osmLink(p.osm_id);
-  $("#detail").replaceChildren(...[
-    el("calcite-chip", { scale: "s", appearance: "outline-fill", kind: "neutral" },
-      el("span", { slot: "image", class: `swatch ${p.status}`, style: "margin:3px" }), info.label),
-    el("dl", { class: "detail-grid" }, ...rows.flatMap(([a, b]) => [el("dt", { text: a }), el("dd", { text: b })])),
-    el("calcite-notice", { open: true, kind: p.status === "cocok" ? "success" : "info", scale: "s", width: "full" },
-      el("div", { slot: "message", text: next })),
-    p.simulated ? el("p", { class: "small", text: "Data deteksi untuk titik ini adalah simulasi." }) : null,
-    link ? el("calcite-link", { href: link, target: "_blank", "icon-end": "launch", style: "display:inline-block;margin-top:8px" }, "Lihat aset di OpenStreetMap") : null,
-  ].filter(Boolean));
-  $("#detail-panel").heading = itemLabel(p);
-  $("#panel-end").collapsed = false;
-  const list = $("#daftar-list");
-  list.querySelectorAll("calcite-list-item").forEach((i) => (i.selected = i.value === p.rekon_id));
+  renderDetail();
+  showDetail();
+  $("#daftar-list").querySelectorAll("calcite-list-item").forEach((i) => (i.selected = i.value === p.rekon_id));
 }
 
+// Bahasa
+function applyHeaderText() {
+  const mobile = MOBILE.matches;
+  const logo = $("#nav-logo");
+  // Di ponsel header hanya memuat judul, label simulasi, dan pilihan bahasa.
+  // Tentang proyek tetap bisa dibuka dari panel Data & metode.
+  logo.heading = mobile ? t("nav.headingShort") : t("nav.heading");
+  logo.description = mobile ? "" : t("nav.description");
+  if (mobile) { logo.icon = undefined; logo.removeAttribute("icon"); } else logo.icon = "utility-network";
+  $("#sim-chip").textContent = mobile ? t("nav.simShort") : t("nav.sim");
+  $("#sim-chip").label = t("nav.sim");
+  $("#about-btn").hidden = mobile;
+}
+
+function applyLanguage(code) {
+  document.documentElement.lang = code;
+  document.title = t("meta.title");
+  setLocale(code);
+  $("#legend-expand").expandTooltip = t("map.legend");
+  document.querySelectorAll(".lang-switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === code)));
+  if (summary) domVars.radius = num(summary.radius_m);
+  translateDom();
+  applyHeaderText();
+  LAYER_SWITCHES.forEach((key) => (switchLabels[key].textContent = t(`layer.${key}`)));
+  applyLayerText();
+  renderSummary();
+  if (rekonFeatures.length) renderList();
+  renderDetail();
+}
+
+document.querySelectorAll(".lang-switch button").forEach((b) =>
+  b.addEventListener("click", () => {
+    if (b.dataset.lang !== lang()) setLang(b.dataset.lang);
+  }),
+);
+onLangChange(applyLanguage);
+
+MOBILE.addEventListener("change", applyLayout);
+
 (async function init() {
+  setLang(initialLang());
+  applyLayout();
+  if (MOBILE.matches) shell.start.collapsed = true;
   try {
-    const [summary, rekon] = await Promise.all([loadJSON("summary.json"), loadJSON("reconciliation.geojson")]);
-    rekonFeatures = rekon.features;
-    const order = { baru: 0, hilang: 1, atribut_beda: 2, cocok: 3 };
-    rekonFeatures.sort((a, b) => order[a.properties.status] - order[b.properties.status] || (b.properties.confidence ?? 0) - (a.properties.confidence ?? 0));
+    const [s, rekon] = await Promise.all([loadJSON("summary.json"), loadJSON("reconciliation.geojson")]);
+    summary = s;
+    rekonFeatures = rekon.features.sort((a, b) =>
+      STATUS_ORDER[a.properties.status] - STATUS_ORDER[b.properties.status]
+      || (b.properties.confidence ?? 0) - (a.properties.confidence ?? 0));
     rekonFeatures.forEach((f) => byId.set(f.properties.rekon_id, f));
-    renderSummary(summary);
-    renderList();
+    applyLanguage(lang());
     $("#loader").hidden = true;
     $("#ringkasan").hidden = false;
-    $("#detail").replaceChildren(el("p", { class: "detail-empty", text: "Pilih titik di peta atau di daftar." }));
   } catch (err) {
     console.error(err);
     $("#loader").hidden = true;
-    const panel = document.querySelector('[data-panel-id="ringkasan"]');
-    panel.append(el("calcite-notice", { open: true, kind: "danger", icon: "exclamation-mark-circle", class: "pad" },
-      el("div", { slot: "title", text: "Data belum tersedia" }),
-      el("div", { slot: "message", text: "Jalankan pipeline data (python pipeline/run_all.py) atau tunggu GitHub Actions selesai." })));
+    const notice = () => el("calcite-notice", { open: true, kind: "danger", icon: "exclamation-mark-circle", class: "pad" },
+      el("div", { slot: "title", "data-i18n": "error.title", text: t("error.title") }),
+      el("div", { slot: "message", "data-i18n": "error.body", text: t("error.body") }));
+    $('[data-panel-id="ringkasan"]').append(notice());
+    $('[data-panel-id="daftar"]').append(notice());
   }
 })();
-
