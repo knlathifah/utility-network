@@ -13,7 +13,6 @@
       <calcite-navigation-logo id="nav-logo" slot="logo" icon="utility-network" heading="GeoAI Asset Reconciliation" data-i18n-attr="description:nav.description"></calcite-navigation-logo>
       <div slot="content-end" class="nav-end">
         <calcite-chip id="sim-chip" kind="neutral" appearance="outline-fill" icon="exclamation-mark-triangle" scale="s"></calcite-chip>
-        <calcite-action id="about-btn" icon="information" data-i18n-attr="text:nav.about" text-enabled></calcite-action>
         <div class="lang-switch" role="group" aria-label="Bahasa / Language">
           <button type="button" data-lang="id" lang="id" title="Bahasa Indonesia" aria-pressed="false">ID</button>
           <button type="button" data-lang="en" lang="en" title="English" aria-pressed="true">EN</button>
@@ -64,6 +63,8 @@
 
       <calcite-panel data-panel-id="metode" data-i18n-attr="heading:metode.heading" hidden>
         <div class="pad prose">
+          <h3 class="first" data-i18n="about.heading"></h3>
+          <p data-i18n-html="about.p1"></p>
           <calcite-notice open kind="warning" icon="exclamation-mark-triangle">
             <div slot="title" data-i18n="metode.simTitle"></div>
             <div slot="message" data-i18n-html="metode.simBody"></div>
@@ -89,7 +90,6 @@
             <li><a href="data/summary.json" download data-i18n="metode.unduhRingkasan"></a></li>
           </ul>
           <p class="small"><span data-i18n-html="metode.atribusi"></span> <a id="repo-link" href="#" target="_blank" rel="noopener" data-i18n="metode.kode"></a></p>
-          <calcite-button id="about-link" appearance="outline" kind="neutral" icon-start="information" width="full" data-i18n="about.heading"></calcite-button>
         </div>
       </calcite-panel>
     </calcite-shell-panel>
@@ -116,12 +116,6 @@
       </calcite-panel>
     </calcite-shell-panel>
 
-    <calcite-dialog slot="dialogs" id="about-dialog" data-i18n-attr="heading:about.heading" modal width-scale="m">
-      <p data-i18n-html="about.p1"></p>
-      <p data-i18n-html="about.p2"></p>
-      <p class="small" data-i18n="about.p3"></p>
-      <calcite-button slot="footer-end" id="about-close" data-i18n="about.close"></calcite-button>
-    </calcite-dialog>
   </calcite-shell>
   <script type="module" src="/src/main.js"></script>
 </body>
