@@ -86,6 +86,11 @@ npm run dev        # http://localhost:5173
 npm run build      # hasil di web/dist
 ```
 
+**Bahasa:** tombol ID/EN di kanan atas mengganti bahasa situs, legenda, dan popup peta. Pilihan disimpan di
+browser. Untuk tautan langsung ke versi Inggris pakai `?lang=en`. Semua teks ada di `web/src/i18n.js`.
+
+**Ponsel:** di layar ≤ 720 px panel pindah ke bawah peta, dan detail temuan tampil di panel yang sama.
+
 Opsional `VITE_ARCGIS_API_KEY` (atau *repository variable* `ARCGIS_API_KEY` di GitHub) untuk memakai
 basemap Esri *Light Gray*. Tanpa kunci, peta memakai basemap OpenStreetMap.
 
